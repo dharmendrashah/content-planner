@@ -1,14 +1,20 @@
 import { createRng } from "@planner/domain";
 import {
+  AgentTools,
   BuildDailyTask,
   CollectPosts,
   ExpandNiche,
   RankPosts,
+  RecordPostedLink,
+  SkipTask,
+  TrackPostMetrics,
+  UpdatePlaybook,
   type Clock,
   type Collector,
 } from "@planner/application";
 import { InstagramCollector } from "./collectors/instagram/collector";
 import { LinkedInCollector } from "./collectors/linkedin/collector";
+import { PlatformPostReader } from "./collectors/reader";
 import { RedditCollector } from "./collectors/reddit/collector";
 import { TikTokCollector } from "./collectors/tiktok/collector";
 import { XCollector } from "./collectors/x/collector";
@@ -17,6 +23,7 @@ import { connect, type DbHandle } from "./db/client";
 import {
   DrizzleAnalysisRepository,
   DrizzleCollectorRunRepository,
+  DrizzleLearningRepository,
   DrizzleNicheRepository,
   DrizzlePlaybookRepository,
   DrizzlePostRepository,
@@ -26,6 +33,8 @@ import {
 import { createEmbedder } from "./embeddings/factory";
 import { ScraplingEnricher } from "./enrichment/enricher";
 import { createGeminiClient } from "./llm/gemini";
+import { startBossClient } from "./queue/jobs";
+import { LazyTrackingScheduler } from "./queue/tracking";
 import { LazyScraper } from "./scrapling/lazy";
 
 export const systemClock: Clock = { now: () => new Date() };
@@ -42,6 +51,7 @@ export const createServices = (env: Env) => {
   const runs = new DrizzleCollectorRunRepository(db, clock);
   const tasks = new DrizzleTaskRepository(db);
   const playbooks = new DrizzlePlaybookRepository(db);
+  const learning = new DrizzleLearningRepository(db);
 
   const scraper = new LazyScraper(env.SCRAPLING_MCP_URL, env.SCRAPLING_MCP_AUTH_TOKEN);
   const embedder = createEmbedder(env);
@@ -56,11 +66,14 @@ export const createServices = (env: Env) => {
     new LinkedInCollector(scraper, clock, state("linkedin")),
   ];
 
+  const reader = new PlatformPostReader(scraper, clock, (platform) => state(platform));
+  const scheduler = new LazyTrackingScheduler(() => startBossClient(env.DATABASE_URL));
+
   const rankPosts = new RankPosts({ posts, analyses, niche, llm, clock });
 
   return {
     handle,
-    repositories: { posts, snapshots, analyses, niche, runs, tasks, playbooks },
+    repositories: { posts, snapshots, analyses, niche, runs, tasks, playbooks, learning },
     collectPosts: new CollectPosts({ collectors, posts, snapshots, runs, niche, embedder, clock }),
     rankPosts,
     buildDailyTask: new BuildDailyTask({
@@ -75,6 +88,11 @@ export const createServices = (env: Env) => {
       clock,
     }),
     expandNiche: new ExpandNiche(llm),
+    recordPostedLink: new RecordPostedLink({ tasks, posts, snapshots, reader, embedder, scheduler, clock }),
+    skipTask: new SkipTask(tasks),
+    trackPostMetrics: new TrackPostMetrics({ tasks, posts, snapshots, reader, clock }),
+    updatePlaybook: new UpdatePlaybook({ learning, playbooks, llm, clock }),
+    agentTools: new AgentTools({ posts, learning, playbooks, embedder, clock }),
     close: () => handle.close(),
   };
 };

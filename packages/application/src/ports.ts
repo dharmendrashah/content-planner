@@ -2,12 +2,15 @@ import type { z } from "zod";
 import type {
   ArmStats,
   Brief,
+  Horizon,
   Metrics,
   NicheProfile,
+  OutcomeRow,
   Platform,
   Post,
   PostFormat,
   Task,
+  TaskStatus,
 } from "@planner/domain";
 
 export interface StoredPost extends Post {
@@ -26,6 +29,7 @@ export interface PostRepository {
   findById(id: string): Promise<StoredPost | null>;
   listCollectedSince(since: Date): Promise<StoredPost[]>;
   listRecentOwn(limit: number): Promise<StoredPost[]>;
+  findSimilar(vector: readonly number[], model: string, limit: number, platform?: Platform): Promise<StoredPost[]>;
 }
 
 export interface SnapshotRepository {
@@ -98,6 +102,32 @@ export interface TaskRepository {
   insert(task: NewTask): Promise<Task>;
   usedSourcePostIds(): Promise<Set<string>>;
   armStats(): Promise<ArmStats[]>;
+  findById(id: string): Promise<Task | null>;
+  listRecent(limit: number): Promise<Task[]>;
+  markPosted(taskId: string, publishedPostId: string): Promise<void>;
+  markSkipped(taskId: string, reason: string): Promise<void>;
+  setStatus(taskId: string, status: TaskStatus): Promise<void>;
+  saveOutcome(outcome: { taskId: string; horizon: Horizon; lift: number }): Promise<void>;
+}
+
+export interface LearningRepository {
+  outcomeRows(since: Date): Promise<OutcomeRow[]>;
+  markLearned(taskIds: readonly string[]): Promise<void>;
+}
+
+export interface OwnPostReader {
+  read(platform: Platform, url: string): Promise<Post | null>;
+}
+
+export interface TrackingJob {
+  readonly taskId: string;
+  readonly postId: string;
+  readonly horizon: Horizon;
+  readonly runAt: Date;
+}
+
+export interface TrackingScheduler {
+  schedule(job: TrackingJob): Promise<void>;
 }
 
 export interface Playbook {
@@ -107,6 +137,9 @@ export interface Playbook {
 
 export interface PlaybookRepository {
   getActive(): Promise<Playbook | null>;
+  listVersions(limit: number): Promise<(Playbook & { version: number; active: boolean; createdAt: Date; derivedFromRange: string | null })[]>;
+  createActive(content: string, derivedFromRange: string): Promise<Playbook>;
+  activate(id: string): Promise<void>;
 }
 
 export interface GenerateObjectOptions<T> {

@@ -3,7 +3,7 @@ import type { Scraper } from "../../scrapling/types";
 import { failedBatch, finalize, guard, looksLikeAuthWall, queriesFor, statusFor } from "../shared";
 import { findTikTokItems, mapTikTokItem } from "./mapper";
 
-const API_PATTERN = "api/(search/general/full|search/item|challenge/item_list|recommend/item_list)";
+export const TIKTOK_API_PATTERN = "api/(search/general/full|search/item|challenge/item_list|recommend/item_list)";
 const AUTH_MARKERS = ["login-modal", "log in to tiktok"];
 
 export class TikTokCollector implements Collector {
@@ -29,7 +29,7 @@ export class TikTokCollector implements Collector {
           for (const url of urls) {
             const page = await session.visit(url, { waitMs: 2500 });
             if (page.status === 429) return failedBatch("TikTok is rate limiting this server.", "rate_limited");
-            const captured = await session.capturedJson(API_PATTERN);
+            const captured = await session.capturedJson(TIKTOK_API_PATTERN);
             const found = captured.flatMap((c) => findTikTokItems(c.json));
             if (found.length === 0 && looksLikeAuthWall(page.content, AUTH_MARKERS)) wall = true;
             items.push(...found);

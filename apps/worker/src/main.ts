@@ -37,6 +37,14 @@ const main = async (): Promise<void> => {
           log("task skipped: no approved niche");
         }
       },
+      trackMetrics: async (payload) => {
+        const lift = await services.trackPostMetrics.execute(payload);
+        log("metrics tracked", { ...payload, lift });
+      },
+      updatePlaybook: async () => {
+        const playbook = await services.updatePlaybook.execute();
+        log(playbook ? "playbook updated" : "playbook unchanged: not enough evidence yet");
+      },
     },
     { ...DEFAULT_SCHEDULE, timezone: env.SCHEDULE_TZ },
   );

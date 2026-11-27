@@ -1,17 +1,20 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   type ArmStats,
+  type Horizon,
+  type OutcomeRow,
   BriefSchema,
   PLATFORMS,
   PLATFORM_FORMATS,
   PlatformSchema,
   PostFormatSchema,
   type Task,
+  type TaskStatus,
   TaskStatusSchema,
 } from "@planner/domain";
-import type { NewTask, Playbook, PlaybookRepository, TaskRepository } from "@planner/application";
+import type { LearningRepository, NewTask, Playbook, PlaybookRepository, TaskRepository } from "@planner/application";
 import type { Database } from "../client";
-import { outcomes, playbooks, tasks } from "../schema";
+import { outcomes, playbooks, postAnalyses, tasks } from "../schema";
 
 type TaskRow = typeof tasks.$inferSelect;
 
@@ -60,6 +63,35 @@ export class DrizzleTaskRepository implements TaskRepository {
     return new Set(rows.map((r) => r.id));
   }
 
+  async findById(id: string): Promise<Task | null> {
+    const [row] = await this.db.select().from(tasks).where(eq(tasks.id, id)).limit(1);
+    return row ? toTask(row) : null;
+  }
+
+  async listRecent(limit: number): Promise<Task[]> {
+    const rows = await this.db.select().from(tasks).orderBy(desc(tasks.date)).limit(limit);
+    return rows.map(toTask);
+  }
+
+  async markPosted(taskId: string, publishedPostId: string): Promise<void> {
+    await this.db.update(tasks).set({ status: "posted", publishedPostId }).where(eq(tasks.id, taskId));
+  }
+
+  async markSkipped(taskId: string, reason: string): Promise<void> {
+    await this.db.update(tasks).set({ status: "skipped", skipReason: reason }).where(eq(tasks.id, taskId));
+  }
+
+  async setStatus(taskId: string, status: TaskStatus): Promise<void> {
+    await this.db.update(tasks).set({ status }).where(eq(tasks.id, taskId));
+  }
+
+  async saveOutcome(outcome: { taskId: string; horizon: Horizon; lift: number }): Promise<void> {
+    await this.db
+      .insert(outcomes)
+      .values(outcome)
+      .onConflictDoUpdate({ target: [outcomes.taskId, outcomes.horizon], set: { lift: outcome.lift, computedAt: new Date() } });
+  }
+
   async armStats(): Promise<ArmStats[]> {
     const rows = await this.db
       .select({ platform: tasks.platform, format: tasks.format, lift: outcomes.lift })
@@ -85,11 +117,83 @@ export class DrizzleTaskRepository implements TaskRepository {
   }
 }
 
+export class DrizzleLearningRepository implements LearningRepository {
+  constructor(private readonly db: Database) {}
+
+  async outcomeRows(since: Date): Promise<OutcomeRow[]> {
+    const rows = await this.db
+      .select({
+        taskId: tasks.id,
+        platform: tasks.platform,
+        format: tasks.format,
+        hookType: postAnalyses.hookType,
+        topic: postAnalyses.topic,
+        lift: outcomes.lift,
+      })
+      .from(tasks)
+      .innerJoin(outcomes, and(eq(outcomes.taskId, tasks.id), eq(outcomes.horizon, "72h")))
+      .leftJoin(postAnalyses, eq(postAnalyses.postId, tasks.sourcePostId))
+      .where(and(isNotNull(outcomes.lift), sql`${tasks.createdAt} >= ${since}`));
+    return rows.map((r) => ({
+      taskId: r.taskId,
+      platform: PlatformSchema.parse(r.platform),
+      format: r.format,
+      hookType: r.hookType ?? "unknown",
+      topic: r.topic ?? "unknown",
+      lift: r.lift,
+    }));
+  }
+
+  async markLearned(taskIds: readonly string[]): Promise<void> {
+    if (taskIds.length === 0) return;
+    await this.db
+      .update(tasks)
+      .set({ status: "learned" })
+      .where(and(inArray(tasks.id, [...taskIds]), eq(tasks.status, "measured")));
+  }
+}
+
 export class DrizzlePlaybookRepository implements PlaybookRepository {
   constructor(private readonly db: Database) {}
 
   async getActive(): Promise<Playbook | null> {
     const [row] = await this.db.select().from(playbooks).where(eq(playbooks.active, true)).limit(1);
     return row ? { id: row.id, content: row.content } : null;
+  }
+
+  async listVersions(limit: number) {
+    const rows = await this.db.select().from(playbooks).orderBy(desc(playbooks.version)).limit(limit);
+    return rows.map((r) => ({
+      id: r.id,
+      content: r.content,
+      version: r.version,
+      active: r.active,
+      createdAt: r.createdAt,
+      derivedFromRange: r.derivedFromRange,
+    }));
+  }
+
+  async createActive(content: string, derivedFromRange: string): Promise<Playbook> {
+    return this.db.transaction(async (tx) => {
+      await tx.update(playbooks).set({ active: false });
+      const [row] = await tx
+        .insert(playbooks)
+        .values({
+          version: sql`(SELECT coalesce(max(version), 0) + 1 FROM playbooks)`,
+          content,
+          derivedFromRange,
+          active: true,
+        })
+        .returning();
+      if (!row) throw new Error("Insert returned no row");
+      return { id: row.id, content: row.content };
+    });
+  }
+
+  async activate(id: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.update(playbooks).set({ active: false });
+      await tx.update(playbooks).set({ active: true }).where(eq(playbooks.id, id));
+    });
   }
 }

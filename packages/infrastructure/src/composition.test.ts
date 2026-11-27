@@ -13,6 +13,8 @@ describe("createServices", () => {
     expect(services.collectPosts).toBeDefined();
     expect(services.buildDailyTask).toBeDefined();
     expect(services.expandNiche).toBeDefined();
+    expect(services.recordPostedLink).toBeDefined();
+    expect(services.updatePlaybook).toBeDefined();
     await services.close();
   });
 });

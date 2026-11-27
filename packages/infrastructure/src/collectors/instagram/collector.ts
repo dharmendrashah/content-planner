@@ -3,7 +3,7 @@ import type { Scraper } from "../../scrapling/types";
 import { failedBatch, finalize, guard, looksLikeAuthWall, queriesFor, statusFor } from "../shared";
 import { findInstagramMedia, mapInstagramMedia } from "./mapper";
 
-const API_PATTERN = "(api/v1/tags/web_info|graphql/query|api/v1/clips|api/v1/fbsearch)";
+export const INSTAGRAM_API_PATTERN = "(api/v1/tags/web_info|graphql/query|api/v1/clips|api/v1/fbsearch)";
 const AUTH_MARKERS = ["accounts/login", "log in to instagram", "login to instagram"];
 
 export class InstagramCollector implements Collector {
@@ -26,7 +26,7 @@ export class InstagramCollector implements Collector {
           for (const url of urls) {
             const page = await session.visit(url, { waitMs: 3000 });
             if (page.status === 429) return failedBatch("Instagram is rate limiting this session.", "rate_limited");
-            const captured = await session.capturedJson(API_PATTERN);
+            const captured = await session.capturedJson(INSTAGRAM_API_PATTERN);
             const found = captured.flatMap((c) => findInstagramMedia(c.json));
             if (found.length === 0 && looksLikeAuthWall(page.content, AUTH_MARKERS)) wall = true;
             media.push(...found);

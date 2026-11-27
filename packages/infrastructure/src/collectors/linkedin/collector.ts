@@ -3,7 +3,7 @@ import type { Scraper } from "../../scrapling/types";
 import { failedBatch, finalize, guard, looksLikeAuthWall, queriesFor, statusFor } from "../shared";
 import { findLinkedInPosts, mapLinkedInPost } from "./mapper";
 
-const API_PATTERN = "voyager/api/(graphql|search)";
+export const LINKEDIN_API_PATTERN = "voyager/api/(graphql|search)";
 const AUTH_MARKERS = ["linkedin.com/login", "sign in to linkedin", "authwall"];
 const MAX_QUERIES = 2;
 
@@ -31,7 +31,7 @@ export class LinkedInCollector implements Collector {
             if (page.status === 429 || page.status === 999) {
               return failedBatch("LinkedIn is rate limiting this session.", "rate_limited");
             }
-            const captured = await session.capturedJson(API_PATTERN);
+            const captured = await session.capturedJson(LINKEDIN_API_PATTERN);
             const found = captured.flatMap((c) => findLinkedInPosts(c.json));
             if (found.length === 0 && looksLikeAuthWall(page.content, AUTH_MARKERS)) wall = true;
             nodes.push(...found);

@@ -1,5 +1,5 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { type Metrics, MediaTypeSchema, PlatformSchema, PostSourceSchema, type Post } from "@planner/domain";
+import { and, asc, cosineDistance, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { type Metrics, MediaTypeSchema, type Platform, PlatformSchema, PostSourceSchema, type Post } from "@planner/domain";
 import type {
   AnalysisRepository,
   Embedding,
@@ -95,6 +95,22 @@ export class DrizzlePostRepository implements PostRepository {
       .from(posts)
       .where(eq(posts.source, "own"))
       .orderBy(desc(posts.postedAt))
+      .limit(limit);
+    return this.withMetrics(rows);
+  }
+
+  async findSimilar(vector: readonly number[], model: string, limit: number, platform?: Platform): Promise<StoredPost[]> {
+    const rows = await this.db
+      .select()
+      .from(posts)
+      .where(
+        and(
+          isNotNull(posts.embedding),
+          eq(posts.embeddingModel, model),
+          ...(platform === undefined ? [] : [eq(posts.platform, platform)]),
+        ),
+      )
+      .orderBy(asc(cosineDistance(posts.embedding, [...vector])))
       .limit(limit);
     return this.withMetrics(rows);
   }

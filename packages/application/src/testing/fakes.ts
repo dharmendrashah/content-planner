@@ -1,4 +1,4 @@
-import type { ArmStats, Metrics, NicheProfile, Platform, Post, Task } from "@planner/domain";
+import { cosine, type ArmStats, type Horizon, type Metrics, type NicheProfile, type OutcomeRow, type Platform, type Post, type Task, type TaskStatus } from "@planner/domain";
 import type {
   AnalysisRepository,
   Clock,
@@ -11,7 +11,11 @@ import type {
   Enricher,
   Enrichment,
   GenerateObjectOptions,
+  LearningRepository,
   LlmClient,
+  OwnPostReader,
+  TrackingJob,
+  TrackingScheduler,
   NewTask,
   NicheRepository,
   PostAnalysis,
@@ -57,6 +61,13 @@ export class InMemoryPosts implements PostRepository {
   }
   listRecentOwn(limit: number): Promise<StoredPost[]> {
     return Promise.resolve([...this.items.values()].filter((p) => p.source === "own").slice(0, limit));
+  }
+  findSimilar(vector: readonly number[], model: string, limit: number, platform?: Platform): Promise<StoredPost[]> {
+    const scored = [...this.items.values()]
+      .filter((p) => p.embedding !== null && p.embeddingModel === model && (platform === undefined || p.platform === platform))
+      .map((p) => ({ p, score: cosine(vector, p.embedding ?? []) }))
+      .sort((a, b) => b.score - a.score);
+    return Promise.resolve(scored.slice(0, limit).map((s) => s.p));
   }
 }
 
@@ -122,12 +133,86 @@ export class InMemoryTasks implements TaskRepository {
   armStats(): Promise<ArmStats[]> {
     return Promise.resolve(this.stats);
   }
+  readonly outcomes: { taskId: string; horizon: Horizon; lift: number }[] = [];
+  findById(id: string): Promise<Task | null> {
+    return Promise.resolve(this.tasks.find((t) => t.id === id) ?? null);
+  }
+  listRecent(limit: number): Promise<Task[]> {
+    return Promise.resolve(this.tasks.slice(-limit).reverse());
+  }
+  private update(id: string, patch: Partial<Task>): void {
+    const index = this.tasks.findIndex((t) => t.id === id);
+    const existing = this.tasks[index];
+    if (existing) this.tasks[index] = { ...existing, ...patch };
+  }
+  markPosted(taskId: string, publishedPostId: string): Promise<void> {
+    this.update(taskId, { status: "posted", publishedPostId });
+    return Promise.resolve();
+  }
+  markSkipped(taskId: string, reason: string): Promise<void> {
+    this.update(taskId, { status: "skipped", skipReason: reason });
+    return Promise.resolve();
+  }
+  setStatus(taskId: string, status: TaskStatus): Promise<void> {
+    this.update(taskId, { status });
+    return Promise.resolve();
+  }
+  saveOutcome(outcome: { taskId: string; horizon: Horizon; lift: number }): Promise<void> {
+    this.outcomes.push(outcome);
+    return Promise.resolve();
+  }
 }
 
 export class InMemoryPlaybooks implements PlaybookRepository {
-  constructor(private readonly playbook: Playbook | null = null) {}
+  readonly created: { content: string; range: string }[] = [];
+  constructor(private playbook: Playbook | null = null) {}
   getActive(): Promise<Playbook | null> {
     return Promise.resolve(this.playbook);
+  }
+  listVersions() {
+    return Promise.resolve(
+      this.playbook ? [{ ...this.playbook, version: 1, active: true, createdAt: new Date(0), derivedFromRange: null }] : [],
+    );
+  }
+  createActive(content: string, range: string): Promise<Playbook> {
+    this.created.push({ content, range });
+    this.playbook = { id: `pb-${this.created.length}`, content };
+    return Promise.resolve(this.playbook);
+  }
+  activate(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+export class InMemoryLearning implements LearningRepository {
+  readonly learned: string[] = [];
+  constructor(private readonly rows: OutcomeRow[] = []) {}
+  outcomeRows(): Promise<OutcomeRow[]> {
+    return Promise.resolve(this.rows);
+  }
+  markLearned(taskIds: readonly string[]): Promise<void> {
+    this.learned.push(...taskIds);
+    return Promise.resolve();
+  }
+}
+
+export class FakeReader implements OwnPostReader {
+  readonly calls: string[] = [];
+  constructor(private result: Post | null | Error) {}
+  set(result: Post | null | Error): void {
+    this.result = result;
+  }
+  read(_platform: Platform, url: string): Promise<Post | null> {
+    this.calls.push(url);
+    return this.result instanceof Error ? Promise.reject(this.result) : Promise.resolve(this.result);
+  }
+}
+
+export class FakeScheduler implements TrackingScheduler {
+  readonly jobs: TrackingJob[] = [];
+  schedule(job: TrackingJob): Promise<void> {
+    this.jobs.push(job);
+    return Promise.resolve();
   }
 }
 

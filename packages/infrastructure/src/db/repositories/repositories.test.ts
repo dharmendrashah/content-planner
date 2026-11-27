@@ -5,13 +5,14 @@ import { startTestDatabase, type TestDatabase } from "../testing";
 import {
   DrizzleAnalysisRepository,
   DrizzleCollectorRunRepository,
+  DrizzleLearningRepository,
   DrizzleNicheRepository,
   DrizzlePlaybookRepository,
   DrizzlePostRepository,
   DrizzleSnapshotRepository,
   DrizzleTaskRepository,
 } from "./index";
-import { outcomes, playbooks, tasks } from "../schema";
+import { outcomes, playbooks, postAnalyses, tasks } from "../schema";
 
 let database: TestDatabase;
 const now = new Date("2026-11-27T12:00:00Z");
@@ -200,5 +201,78 @@ describe("DrizzlePlaybookRepository", () => {
       { version: 2, content: "current", active: true },
     ]);
     expect((await repo.getActive())?.content).toBe("current");
+  });
+});
+
+describe("DrizzlePostRepository.findSimilar", () => {
+  it("returns nearest posts of the same model, optionally filtered by platform", async () => {
+    const repo = new DrizzlePostRepository(database.db);
+    await repo.upsert(post({ externalId: "n1", text: "near" }), { model: "m", vector: vec(1, 0.1) });
+    await repo.upsert(post({ externalId: "f1", text: "far" }), { model: "m", vector: vec(0, 1) });
+    await repo.upsert(post({ externalId: "o1", text: "other model" }), { model: "other", vector: vec(1, 0) });
+    await repo.upsert(post({ externalId: "x1", platform: "x", text: "on x" }), { model: "m", vector: vec(1, 0.2) });
+    const all = await repo.findSimilar(vec(1, 0), "m", 10);
+    expect(all.map((p) => p.externalId)).toEqual(["n1", "x1", "f1"]);
+    const reddit = await repo.findSimilar(vec(1, 0), "m", 10, "reddit");
+    expect(reddit.map((p) => p.externalId)).toEqual(["n1", "f1"]);
+  });
+});
+
+describe("task lifecycle and learning", () => {
+  const brief = {
+    hook: "h",
+    structure: [{ beat: "b", note: "n" }],
+    whatToChange: ["c"],
+    caption: "cap",
+    suggestedPostTime: "Tue",
+    metricToWatch: "saves",
+    inspiration: { url: "https://example.com/p1", authorHandle: "someone" },
+  };
+
+  it("moves a task through posted, outcome and learned, and exposes outcome rows with source features", async () => {
+    const posts = new DrizzlePostRepository(database.db);
+    const repo = new DrizzleTaskRepository(database.db);
+    const learning = new DrizzleLearningRepository(database.db);
+    const src = await posts.upsert(post(), null);
+    const mine = await posts.upsert(post({ source: "own", externalId: "mine" }), null);
+    await database.db.insert(postAnalyses).values({ postId: src.id, hookType: "contrarian", format: "text", topic: "shipping", scores: {} });
+    const task = await repo.insert({ date: "2026-11-22", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
+
+    await repo.markPosted(task.id, mine.id);
+    expect((await repo.findById(task.id))?.publishedPostId).toBe(mine.id);
+    await repo.saveOutcome({ taskId: task.id, horizon: "72h", lift: 1.5 });
+    await repo.saveOutcome({ taskId: task.id, horizon: "72h", lift: 1.7 });
+    await repo.setStatus(task.id, "measured");
+
+    const rows = await learning.outcomeRows(new Date("2026-01-01T00:00:00Z"));
+    expect(rows).toEqual([
+      { taskId: task.id, platform: "reddit", format: "discussion", hookType: "contrarian", topic: "shipping", lift: 1.7 },
+    ]);
+
+    await learning.markLearned([task.id]);
+    expect((await repo.findById(task.id))?.status).toBe("learned");
+    expect((await repo.listRecent(5)).map((t) => t.id)).toEqual([task.id]);
+  });
+
+  it("records a skip reason", async () => {
+    const posts = new DrizzlePostRepository(database.db);
+    const repo = new DrizzleTaskRepository(database.db);
+    const src = await posts.upsert(post(), null);
+    const task = await repo.insert({ date: "2026-11-23", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
+    await repo.markSkipped(task.id, "travelling");
+    expect(await repo.findById(task.id)).toMatchObject({ status: "skipped", skipReason: "travelling" });
+  });
+});
+
+describe("DrizzlePlaybookRepository versions", () => {
+  it("creates new active versions, deactivating the old, and can re-activate one", async () => {
+    const repo = new DrizzlePlaybookRepository(database.db);
+    const first = await repo.createActive("v1 rules", "a..b");
+    const second = await repo.createActive("v2 rules", "b..c");
+    expect((await repo.getActive())?.id).toBe(second.id);
+    const versions = await repo.listVersions(5);
+    expect(versions.map((v) => [v.version, v.active])).toEqual([[2, true], [1, false]]);
+    await repo.activate(first.id);
+    expect((await repo.getActive())?.content).toBe("v1 rules");
   });
 });

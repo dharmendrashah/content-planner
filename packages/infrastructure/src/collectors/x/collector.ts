@@ -3,7 +3,7 @@ import type { Scraper } from "../../scrapling/types";
 import { failedBatch, finalize, guard, looksLikeAuthWall, queriesFor, statusFor } from "../shared";
 import { findTweets, mapTweet } from "./mapper";
 
-const API_PATTERN = "graphql/.*/SearchTimeline";
+export const X_API_PATTERN = "graphql/.*/SearchTimeline";
 const AUTH_MARKERS = ["/i/flow/login", "sign in to x", "log in to x"];
 
 export class XCollector implements Collector {
@@ -28,7 +28,7 @@ export class XCollector implements Collector {
               waitMs: 3000,
             });
             if (page.status === 429) return failedBatch("X is rate limiting this session.", "rate_limited");
-            const captured = await session.capturedJson(API_PATTERN);
+            const captured = await session.capturedJson(X_API_PATTERN);
             const found = captured.flatMap((c) => findTweets(c.json));
             if (found.length === 0 && looksLikeAuthWall(page.content, AUTH_MARKERS)) wall = true;
             tweets.push(...found);
