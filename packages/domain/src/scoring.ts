@@ -1,3 +1,4 @@
+import type { Platform } from "./platform";
 import type { Metrics, Post } from "./post";
 
 export interface ScoringConfig {
@@ -5,6 +6,8 @@ export interface ScoringConfig {
   readonly followerBaselineRate: number;
   readonly minBaseline: number;
   readonly ageExponent: number;
+  readonly minEngagement: number;
+  readonly commentBait: { readonly ratio: number; readonly minComments: number; readonly penalty: number; readonly exempt: readonly Platform[] };
 }
 
 export const DEFAULT_SCORING: ScoringConfig = {
@@ -12,6 +15,17 @@ export const DEFAULT_SCORING: ScoringConfig = {
   followerBaselineRate: 0.02,
   minBaseline: 20,
   ageExponent: 0.5,
+  minEngagement: 25,
+  commentBait: { ratio: 1.2, minComments: 50, penalty: 0.5, exempt: ["reddit"] },
+};
+
+/** Many more comments than likes is how "comment X to get Y" posts look. Discussion platforms are exempt. */
+export const looksLikeCommentBait = (post: Post, config: ScoringConfig = DEFAULT_SCORING): boolean => {
+  const { ratio, minComments, exempt } = config.commentBait;
+  if (exempt.includes(post.platform)) return false;
+  const comments = post.metrics.comments ?? 0;
+  const likes = post.metrics.likes ?? 0;
+  return comments >= minComments && comments > likes * ratio;
 };
 
 export const median = (values: readonly number[]): number => {
@@ -59,7 +73,8 @@ const ratioFor = (post: Post, now: Date, config: ScoringConfig): number => {
   const ageHours = (now.getTime() - post.postedAt.getTime()) / 3_600_000;
   const signal = ageAdjusted(engagementScore(post.metrics, config), ageHours, config);
   const baseline = Math.max((post.authorFollowers ?? 0) * config.followerBaselineRate, config.minBaseline);
-  return outlierRatio(signal, baseline);
+  const ratio = outlierRatio(signal, baseline);
+  return looksLikeCommentBait(post, config) ? ratio * config.commentBait.penalty : ratio;
 };
 
 export const rankStage1 = <P extends Post>(
@@ -69,7 +84,7 @@ export const rankStage1 = <P extends Post>(
   config: ScoringConfig = DEFAULT_SCORING,
 ): RankedPost<P>[] => {
   const byPlatform = new Map<string, P[]>();
-  for (const post of posts) {
+  for (const post of posts.filter((p) => engagementScore(p.metrics, config) >= config.minEngagement)) {
     const group = byPlatform.get(post.platform);
     if (group) group.push(post);
     else byPlatform.set(post.platform, [post]);

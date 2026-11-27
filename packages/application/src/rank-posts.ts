@@ -116,6 +116,7 @@ export class RankPosts {
       const kept: Candidate[] = [];
       const keptVectors: (readonly number[])[] = [];
       for (const candidate of scored) {
+        if (kept.some((k) => k.post.authorHandle === candidate.post.authorHandle)) continue;
         const vector = candidate.post.embedding;
         if (vector) {
           if (isTooSimilar(vector, ownVectors, config.similarityThreshold)) continue;

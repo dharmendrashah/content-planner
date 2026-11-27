@@ -10,6 +10,7 @@ export interface FinalPick {
   readonly label: string;
   readonly platform: string;
   readonly url: string;
+  readonly evidence: string;
   readonly why: string;
   readonly body: string;
 }
@@ -37,7 +38,7 @@ export const renderReport = (run: RunSummary): string => {
 
   out.push("## What to publish today", "");
   for (const pick of run.picks) {
-    out.push(`### ${pick.label}: ${pick.platform}`, "", `Source: ${pick.url}`, "", `Why this one: ${pick.why}`, "", pick.body, "");
+    out.push(`### ${pick.label}: ${pick.platform}`, "", `Source: ${pick.url}`, "", `Evidence: ${pick.evidence}`, "", `Why this one: ${pick.why}`, "", pick.body, "");
   }
 
   out.push("## How each step was judged", "");

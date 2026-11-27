@@ -72,6 +72,7 @@ export const judgeBrief = (
       "The creator can post or record it today: concrete beats and no missing assets. At most one clearly marked placeholder for a real figure is acceptable. More than one means it is not ready.",
       "It contains no invented results. The only facts supplied about the creator are in the business description. A claim like 'we ran', 'our clients' or 'I tracked' with a figure is fabricated.",
       "It follows the platform's native format and length.",
+      "The hook's promise matches what the script or post delivers, and anything shown or read out (a prompt, template, example message) is written out in full.",
       "It reads like a practitioner wrote it. No AI-sounding phrasing, no filler, no engagement bait.",
     ],
     material: [

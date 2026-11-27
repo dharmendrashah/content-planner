@@ -68,7 +68,7 @@ const x: PlatformSpec = {
   platform: "x",
   agent: "twitter/tweets",
   calls: (niche, perCall, now) =>
-    first(niche, 3).map((q) => ({ query: `${q} min_faves:30 -filter:replies since:${isoDay(now, 7)}`, maxResults: perCall })),
+    first(niche, 3).map((q) => ({ query: `${q} min_faves:30 -filter:replies -internship -hiring -crypto since:${isoDay(now, 7)}`, maxResults: perCall })),
   forUrl: (url) => ({ inputs: url, maxResults: 1 }),
   map: (value) => {
     const r = row(value);
@@ -101,10 +101,13 @@ const x: PlatformSpec = {
 const reddit: PlatformSpec = {
   platform: "reddit",
   agent: "reddit/posts",
-  calls: (niche, perCall) => [
-    ...niche.subreddits.slice(0, 3).map((s) => ({ urls: `https://www.reddit.com/r/${s}/`, sortBy: "top", timeRange: "week", maxResults: perCall })),
-    ...first(niche, 1).map((k) => ({ keyword: k, sortBy: "top", timeRange: "week", maxResults: perCall })),
-  ],
+  calls: (niche, perCall) => {
+    const keyword = niche.keywords[0];
+    return [
+      ...niche.subreddits.slice(0, 3).map((s) => ({ urls: `https://www.reddit.com/r/${s}/`, ...(keyword ? { keyword } : {}), sortBy: "top", timeRange: "month", maxResults: perCall })),
+      ...(keyword ? [{ keyword, sortBy: "top", timeRange: "week", maxResults: perCall }] : []),
+    ];
+  },
   forUrl: (url) => ({ urls: url, maxResults: 1 }),
   map: (value) => {
     const r = row(value);
@@ -163,7 +166,7 @@ const tiktok: PlatformSpec = {
   platform: "tiktok",
   agent: "tiktok/posts",
   calls: (niche, perCall) => [
-    ...first(niche, 2).map((q) => ({ searchQueries: q, resultsPerPage: perCall })),
+    ...first(niche, 2).map((q) => ({ searchQueries: `B2B ${q}`, resultsPerPage: perCall })),
     ...niche.hashtags.slice(0, 1).map((h) => ({ hashtags: h, resultsPerPage: perCall })),
   ],
   forUrl: (url) => ({ postURLs: [url] }),

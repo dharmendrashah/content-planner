@@ -322,8 +322,8 @@ const main = async (): Promise<void> => {
     log(`  final package: ${packageReport.score}/10 ${packageReport.pass ? "pass" : "fail"}`);
 
     const picks: FinalPick[] = [
-      { label: "Post", platform: postPlatform, url: postPick.source.url, why: selection.post.reason, body: draft },
-      { label: "Record", platform: selection.record.platform, url: recordPick.source.url, why: selection.record.reason, body: recordBody },
+      { label: "Post", platform: postPlatform, url: postPick.source.url, evidence: `@${postPick.source.authorHandle} ${JSON.stringify(postPick.source.metrics)}, posted ${postPick.source.postedAt.toISOString().slice(0, 10)}`, why: selection.post.reason, body: draft },
+      { label: "Record", platform: selection.record.platform, url: recordPick.source.url, evidence: `@${recordPick.source.authorHandle} ${JSON.stringify(recordPick.source.metrics)}, posted ${recordPick.source.postedAt.toISOString().slice(0, 10)}`, why: selection.record.reason, body: recordBody },
     ];
     const balanceAfter = await mindcase.balance();
     const summary = { business: "Coldbirds", startedAt: now.toISOString(), spentUsd: balanceBefore - balanceAfter, steps, picks };

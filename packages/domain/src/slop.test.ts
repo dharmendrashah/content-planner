@@ -20,6 +20,11 @@ describe("slopFindings", () => {
   it("flags corporate filler", () => {
     expect(rules("Leverage AI to supercharge your pipeline.")).toEqual(expect.arrayContaining(["corporate filler"]));
   });
+  it("flags announced frameworks", () => {
+    expect(rules("Here is a three-step framework for outbound infrastructure:")).toContain("announced framework");
+    expect(rules("Here's the checklist I use.")).toContain("announced framework");
+    expect(rules("The framework has three steps.")).toEqual([]);
+  });
   it("flags engagement bait", () => {
     expect(rules("Comment 'SEND' below and I'll DM you the template.")).toContain("engagement bait");
   });

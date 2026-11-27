@@ -61,16 +61,16 @@ describe("mindcase collector behaviour", () => {
     const fake = new FakeMindcase(() => []);
     await new MindcaseCollector("x", fake, () => now).collect({ niche, limit: 30 });
     expect(fake.calls.map((c) => c.params["query"])).toEqual([
-      "cold email min_faves:30 -filter:replies since:2026-11-20",
-      "linkedin outreach min_faves:30 -filter:replies since:2026-11-20",
-      "outbound sales min_faves:30 -filter:replies since:2026-11-20",
+      "cold email min_faves:30 -filter:replies -internship -hiring -crypto since:2026-11-20",
+      "linkedin outreach min_faves:30 -filter:replies -internship -hiring -crypto since:2026-11-20",
+      "outbound sales min_faves:30 -filter:replies -internship -hiring -crypto since:2026-11-20",
     ]);
     const reddit = new FakeMindcase(() => []);
     await new MindcaseCollector("reddit", reddit, () => now).collect({ niche, limit: 30 });
-    expect(reddit.calls.map((c) => c.params["urls"] ?? c.params["keyword"])).toEqual([
-      "https://www.reddit.com/r/coldemail/",
-      "https://www.reddit.com/r/sales/",
-      "cold email",
+    expect(reddit.calls.map((c) => [c.params["urls"] ?? "all", c.params["keyword"], c.params["timeRange"]])).toEqual([
+      ["https://www.reddit.com/r/coldemail/", "cold email", "month"],
+      ["https://www.reddit.com/r/sales/", "cold email", "month"],
+      ["all", "cold email", "week"],
     ]);
   });
 

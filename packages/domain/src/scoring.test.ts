@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "./index";
 import {
+  looksLikeCommentBait,
   ageAdjusted,
   engagementScore,
   median,
@@ -71,6 +72,32 @@ describe("zScores", () => {
   });
   it("returns zeros when there is no variance", () => {
     expect(zScores([5, 5, 5])).toEqual([0, 0, 0]);
+  });
+});
+
+describe("traction and bait handling", () => {
+  it("drops posts with negligible engagement instead of ranking them", () => {
+    const tiny = post({ id: "tiny", metrics: { views: 120, likes: 2 } });
+    const real = post({ id: "real", metrics: { likes: 80, comments: 10 } });
+    expect(rankStage1([tiny, real], now, 5).map((r) => r.post.id)).toEqual(["real"]);
+  });
+
+  it("detects comment-gated bait by its comments-to-likes shape, except on discussion platforms", () => {
+    const bait = post({ id: "b", platform: "instagram", metrics: { likes: 1231, comments: 2827 } });
+    const organic = post({ id: "o", platform: "instagram", metrics: { likes: 1231, comments: 200 } });
+    const thread = post({ id: "r", platform: "reddit", metrics: { likes: 100, comments: 400 } });
+    const few = post({ id: "f", platform: "instagram", metrics: { likes: 5, comments: 30 } });
+    expect(looksLikeCommentBait(bait)).toBe(true);
+    expect(looksLikeCommentBait(organic)).toBe(false);
+    expect(looksLikeCommentBait(thread)).toBe(false);
+    expect(looksLikeCommentBait(few)).toBe(false);
+  });
+
+  it("ranks an organic post above a comment-bait post with similar weighted engagement", () => {
+    const bait = post({ id: "bait", platform: "linkedin", authorFollowers: 2000, metrics: { likes: 95, comments: 300 } });
+    const organic = post({ id: "organic", platform: "linkedin", authorFollowers: 2000, metrics: { likes: 380, comments: 90 } });
+    const [first] = rankStage1([bait, organic], now, 2);
+    expect(first?.post.id).toBe("organic");
   });
 });
 

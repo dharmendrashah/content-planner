@@ -7,7 +7,7 @@ describe("renderReport", () => {
       business: "Coldbirds",
       startedAt: "2026-11-27T12:00:00Z",
       spentUsd: 1.234,
-      picks: [{ label: "Post", platform: "linkedin", url: "https://example.com/p", why: "Strong hook", body: "Draft text" }],
+      picks: [{ label: "Post", platform: "linkedin", url: "https://example.com/p", evidence: "@a, 5.4K likes", why: "Strong hook", body: "Draft text" }],
       steps: [
         {
           title: "Collection",
@@ -26,5 +26,6 @@ describe("renderReport", () => {
     expect(md).toContain("- - mostly job ads");
     expect(md).toContain("fix: drop r/jobs");
     expect(md).toContain("Draft text");
+    expect(md).toContain("Evidence: @a, 5.4K likes");
   });
 });

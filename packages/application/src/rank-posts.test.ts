@@ -25,9 +25,9 @@ const judged = (id: string, quality: number) => ({
 });
 
 const seed = async (posts: InMemoryPosts) => {
-  const a = await posts.upsert(makePost({ externalId: "a", metrics: { likes: 500 } }), { model: "m", vector: [1, 0] });
-  const b = await posts.upsert(makePost({ externalId: "b", metrics: { likes: 480 } }), { model: "m", vector: [0.99, 0.05] });
-  const c = await posts.upsert(makePost({ externalId: "c", metrics: { likes: 300 } }), { model: "m", vector: [0, 1] });
+  const a = await posts.upsert(makePost({ externalId: "a", authorHandle: "alice", metrics: { likes: 500 } }), { model: "m", vector: [1, 0] });
+  const b = await posts.upsert(makePost({ externalId: "b", authorHandle: "bob", metrics: { likes: 480 } }), { model: "m", vector: [0.99, 0.05] });
+  const c = await posts.upsert(makePost({ externalId: "c", authorHandle: "carol", metrics: { likes: 300 } }), { model: "m", vector: [0, 1] });
   return { a, b, c };
 };
 
@@ -66,6 +66,16 @@ describe("RankPosts", () => {
     const ranked = await useCase.execute();
 
     expect(ranked.map((r) => r.post.id)).toEqual([c.id]);
+  });
+
+  it("gives one finalist slot per author", async () => {
+    const posts = new InMemoryPosts();
+    const first = await posts.upsert(makePost({ externalId: "x1", authorHandle: "same", metrics: { likes: 500 } }), { model: "m", vector: [1, 0] });
+    const second = await posts.upsert(makePost({ externalId: "x2", authorHandle: "same", metrics: { likes: 450 } }), { model: "m", vector: [0, 1] });
+    const other = await posts.upsert(makePost({ externalId: "x3", authorHandle: "other", metrics: { likes: 300 } }), { model: "m", vector: [0.5, 0.5] });
+    const llm = new ScriptedLlm([{ posts: [judged(first.id, 9), judged(second.id, 8.5), judged(other.id, 7)] }]);
+    const ranked = await new RankPosts({ posts, analyses: new InMemoryAnalyses(), niche: new InMemoryNiche(niche), llm, clock }).execute();
+    expect(ranked.map((r) => r.post.id)).toEqual([first.id, other.id]);
   });
 
   it("ignores posts the model did not score", async () => {
