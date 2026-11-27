@@ -1,19 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import { createEmbedder } from "./factory";
+import { GeminiEmbedder } from "./gemini";
 import { LocalEmbedder } from "./local";
 import { OpenAiEmbedder } from "./openai";
 
 describe("createEmbedder", () => {
   it("returns the local embedder by default and the openai one when configured", () => {
-    expect(createEmbedder({ EMBEDDING_PROVIDER: "local" })).toBeInstanceOf(LocalEmbedder);
-    expect(createEmbedder({ EMBEDDING_PROVIDER: "openai", OPENAI_API_KEY: "sk" })).toBeInstanceOf(OpenAiEmbedder);
+    const keys = { GOOGLE_GENERATIVE_AI_API_KEY: "g" };
+    expect(createEmbedder({ EMBEDDING_PROVIDER: "local", ...keys })).toBeInstanceOf(LocalEmbedder);
+    expect(createEmbedder({ EMBEDDING_PROVIDER: "openai", OPENAI_API_KEY: "sk", ...keys })).toBeInstanceOf(OpenAiEmbedder);
+    expect(createEmbedder({ EMBEDDING_PROVIDER: "gemini", ...keys })).toBeInstanceOf(GeminiEmbedder);
+  });
+  it("each embedder carries its own duplicate threshold, because scores differ by model", () => {
+    const thresholds = [new LocalEmbedder(), new OpenAiEmbedder({ apiKey: "k" }), new GeminiEmbedder({ apiKey: "g" })].map((e) => e.duplicateThreshold);
+    for (const t of thresholds) expect(t).toBeGreaterThan(0.5);
+    for (const t of thresholds) expect(t).toBeLessThan(1);
+    expect(new Set(thresholds).size).toBeGreaterThan(1);
   });
   it("both report 384 dimensions and distinct model names", () => {
     const local = new LocalEmbedder();
     const remote = new OpenAiEmbedder({ apiKey: "sk" });
-    expect(local.dimensions).toBe(384);
-    expect(remote.dimensions).toBe(384);
-    expect(local.model).not.toBe(remote.model);
+    const gemini = new GeminiEmbedder({ apiKey: "g" });
+    expect([local.dimensions, remote.dimensions, gemini.dimensions]).toEqual([384, 384, 384]);
+    expect(new Set([local.model, remote.model, gemini.model]).size).toBe(3);
   });
 });
 

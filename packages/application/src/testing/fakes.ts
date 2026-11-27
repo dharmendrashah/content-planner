@@ -242,6 +242,7 @@ export class ScriptedCollector implements Collector {
 export class FakeEmbedder implements Embedder {
   readonly model = "fake-model";
   readonly dimensions = 2;
+  readonly duplicateThreshold = 0.9;
   calls: string[][] = [];
   embed(texts: readonly string[]): Promise<number[][]> {
     this.calls.push([...texts]);

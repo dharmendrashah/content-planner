@@ -35,6 +35,20 @@ Nothing reaches you unreviewed. Each step has cheap deterministic rules and then
 
 `pnpm --filter @planner/infrastructure live:coldbirds -- --secrets <env file> --report <out.md>` runs the whole pipeline against a real business and writes a report with every judge verdict. The first one is in `docs/live-runs/`.
 
+## Embeddings
+
+Set `EMBEDDING_PROVIDER` to `local` (default, free, runs in the worker), `gemini` (uses your Gemini key, no extra setup) or `openai`. All three produce 384-dimension vectors, so you can switch without a migration. Posts embedded by a different model are simply not compared until re-embedded.
+
+Similarity scores differ a lot between models, so each embedder has its own near-duplicate threshold, measured with `pnpm --filter @planner/infrastructure live:embeddings -- --secrets <env file>` on 30 labelled pairs:
+
+| Model | Threshold | Paraphrases caught | Distinct pairs wrongly flagged | Speed (64 texts) |
+|---|---|---|---|---|
+| Gemini `gemini-embedding-001` | 0.84 | 10 of 10 | 0 of 22 | about 1.4 s, over the network |
+| Local `bge-small-en-v1.5` | 0.69 | 9 of 10 | 0 of 22 | about 0.4 s |
+| OpenAI `text-embedding-3-small` | 0.90 | not measured | not measured | not measured |
+
+Neither measured model can tell a post about Clay the tool from one about clay pottery: that kind of trap scored 0.77 on Gemini, above genuinely related posts at 0.76. Embeddings are used for similarity and de-duplication only. Relevance is decided by the LLM filter.
+
 ## Layout
 
 ```

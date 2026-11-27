@@ -43,6 +43,10 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...base, REDDIT_CLIENT_ID: "id", REDDIT_CLIENT_SECRET: "s" }).REDDIT_CLIENT_ID).toBe("id");
   });
 
+  it("accepts gemini as an embedding provider without any extra key", () => {
+    expect(parseEnv({ ...base, EMBEDDING_PROVIDER: "gemini" }).EMBEDDING_PROVIDER).toBe("gemini");
+  });
+
   it("rejects an unknown embedding provider", () => {
     expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "cohere" })).toThrow(/EMBEDDING_PROVIDER/);
   });

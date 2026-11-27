@@ -12,6 +12,8 @@ export interface OpenAiEmbedderOptions {
 export class OpenAiEmbedder implements Embedder {
   readonly dimensions: number;
   readonly model: string;
+  // Not calibrated: no OpenAI key was available to measure it. Run live:embeddings before trusting it.
+  readonly duplicateThreshold = 0.9;
   private readonly apiKey: string;
   private readonly fetchImpl: typeof fetch;
 

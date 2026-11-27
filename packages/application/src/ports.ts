@@ -167,6 +167,8 @@ export interface LlmClient {
 export interface Embedder {
   readonly model: string;
   readonly dimensions: number;
+  /** Cosine similarity above which two posts count as near-duplicates. Scores are not comparable across models, so each embedder carries its own. */
+  readonly duplicateThreshold: number;
   embed(texts: readonly string[]): Promise<number[][]>;
 }
 

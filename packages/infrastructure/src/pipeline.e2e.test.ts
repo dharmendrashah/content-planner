@@ -47,6 +47,7 @@ class MutableClock implements Clock {
 const embedder: Embedder = {
   model: "e2e-model",
   dimensions: 384,
+  duplicateThreshold: 0.9,
   embed: (texts) =>
     Promise.resolve(
       texts.map((t) => {

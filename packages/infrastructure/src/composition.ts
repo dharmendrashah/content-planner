@@ -3,6 +3,7 @@ import {
   AgentTools,
   BuildDailyTask,
   CollectPosts,
+  DEFAULT_RANK_CONFIG,
   ExpandNiche,
   JudgedBriefReviewer,
   LlmJudge,
@@ -85,7 +86,15 @@ export const createServices = (env: Env) => {
   const reader = mindcase ? new MindcasePostReader(mindcase) : new PlatformPostReader(scraper, clock, (platform) => state(platform), redditHttp);
   const scheduler = new LazyTrackingScheduler(() => startBossClient(env.DATABASE_URL));
 
-  const rankPosts = new RankPosts({ posts, analyses, niche, llm, clock, relevance: new RelevanceFilter(llm) });
+  const rankPosts = new RankPosts({
+    posts,
+    analyses,
+    niche,
+    llm,
+    clock,
+    relevance: new RelevanceFilter(llm),
+    config: { ...DEFAULT_RANK_CONFIG, similarityThreshold: embedder.duplicateThreshold },
+  });
 
   return {
     handle,

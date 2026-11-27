@@ -157,7 +157,7 @@ const main = async (): Promise<void> => {
       niche: nicheRepo,
       llm: gen,
       clock: { now: () => new Date() },
-      config: { windowDays: 30, stage1PerPlatform: 15, finalistsPerPlatform: 3, similarityThreshold: 0.92, ownPostsToAvoid: 20, llmWeight: 0.6 },
+      config: { windowDays: 30, stage1PerPlatform: 15, finalistsPerPlatform: 3, similarityThreshold: embedder.duplicateThreshold, ownPostsToAvoid: 20, llmWeight: 0.6 },
       relevance: new RelevanceFilter(gen),
       onFiltered: (platform, outcome) => {
         filtered.set(platform, outcome);

@@ -18,6 +18,7 @@ const defaultLoader: ExtractorLoader = async () => {
 export class LocalEmbedder implements Embedder {
   readonly model = "local:bge-small-en-v1.5";
   readonly dimensions = 384;
+  readonly duplicateThreshold = 0.69;
   private extractor: Promise<FeatureExtractor> | null = null;
 
   constructor(private readonly load: ExtractorLoader = defaultLoader) {}
