@@ -22,6 +22,16 @@ export interface ActionState {
   readonly notice?: string;
 }
 
+const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
+  linkedin: "LinkedIn",
+  x: "X",
+  reddit: "Reddit",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  threads: "Threads",
+};
+
 const KNOWN_ERRORS = [
   InvalidPostUrlError,
   InvalidTaskStateError,
@@ -67,9 +77,12 @@ export async function logoutAction(): Promise<void> {
 
 export async function buildTaskAction(): Promise<ActionState> {
   try {
-    await getServices().buildDailyTask.execute();
+    const result = await getServices().buildDailyTask.execute();
     revalidatePath("/");
-    return {};
+    const skipped = result.skipped.map((s) => `${PLATFORM_LABELS[s.platform]}: ${s.reason}`);
+    return {
+      notice: [`${result.tasks.length} of ${PLATFORMS.length} platforms have a task today.`, ...(skipped.length > 0 ? ["Skipped:", ...skipped] : [])].join("\n"),
+    };
   } catch (error) {
     return { error: messageOf(error) };
   }

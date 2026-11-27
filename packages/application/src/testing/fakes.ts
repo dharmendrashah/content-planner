@@ -120,10 +120,13 @@ export class InMemoryRuns implements CollectorRunRepository {
 export class InMemoryTasks implements TaskRepository {
   readonly tasks: Task[] = [];
   constructor(private readonly stats: ArmStats[] = [], private readonly used: string[] = []) {}
-  findByDate(date: string): Promise<Task | null> {
-    return Promise.resolve(this.tasks.find((t) => t.date === date) ?? null);
+  listByDate(date: string): Promise<Task[]> {
+    return Promise.resolve(this.tasks.filter((t) => t.date === date));
   }
   insert(task: NewTask): Promise<Task> {
+    if (this.tasks.some((t) => t.date === task.date && t.platform === task.platform)) {
+      return Promise.reject(new Error(`A ${task.platform} task already exists for ${task.date}`));
+    }
     const created: Task = {
       id: `task-${this.tasks.length + 1}`,
       ...task,

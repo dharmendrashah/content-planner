@@ -1,8 +1,12 @@
 import {
+  type NicheProfile,
+  PLATFORMS,
+  PLATFORM_FORMATS,
   type Platform,
   PostFormatSchema,
   type Rng,
   type Task,
+  type ArmStats,
   chooseArm,
 } from "@planner/domain";
 import { NoApprovedNicheError } from "./collect-posts";
@@ -11,6 +15,7 @@ import type {
   Enricher,
   Enrichment,
   LlmClient,
+  Playbook,
   NicheRepository,
   PlaybookRepository,
   CollectorRunRepository,
@@ -38,16 +43,41 @@ export interface BuildDailyTaskDeps {
   readonly maxBriefAttempts?: number;
   readonly briefReviewer?: BriefReviewer;
   readonly explorationFloor?: number;
+  readonly concurrency?: number;
 }
 
 export class NoHealthyPlatformError extends Error {
-  constructor() {
-    super("No platform has fresh data and ranked candidates today. Check the Health page.");
+  constructor(reasons: string) {
+    super(`No platform could produce a task today. ${reasons}`);
     this.name = "NoHealthyPlatformError";
   }
 }
 
+export interface SkippedPlatform {
+  readonly platform: Platform;
+  readonly reason: string;
+}
+
+export interface DailyTasksResult {
+  readonly date: string;
+  readonly tasks: Task[];
+  readonly skipped: SkippedPlatform[];
+}
+
+export interface BuildOptions {
+  readonly platforms?: readonly Platform[];
+}
+
 const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
+
+interface Shared {
+  readonly date: string;
+  readonly niche: NicheProfile;
+  readonly stats: ArmStats[];
+  readonly used: Set<string>;
+  readonly healthy: ReadonlySet<Platform>;
+  readonly playbook: Playbook | null;
+}
 
 export class BuildDailyTask {
   private readonly briefWriter: WriteBrief;
@@ -61,52 +91,85 @@ export class BuildDailyTask {
     });
   }
 
-  async execute(): Promise<Task> {
+  /** One task per platform per day. Platforms that already have today's task are left alone. */
+  async execute(options: BuildOptions = {}): Promise<DailyTasksResult> {
     const date = isoDate(this.deps.clock.now());
-    const existing = await this.deps.tasks.findByDate(date);
-    if (existing) return existing;
-
     const niche = await this.deps.niche.getApproved();
     if (!niche) throw new NoApprovedNicheError();
 
-    const stats = await this.deps.tasks.armStats();
-    const used = await this.deps.tasks.usedSourcePostIds();
-    const healthy = new Set(await this.deps.runs.healthyPlatforms());
+    const wanted = PLATFORMS.filter((p) => options.platforms === undefined || options.platforms.includes(p));
+    const existing = await this.deps.tasks.listByDate(date);
+    const shared: Shared = {
+      date,
+      niche,
+      stats: await this.deps.tasks.armStats(),
+      used: await this.deps.tasks.usedSourcePostIds(),
+      healthy: await this.deps.runs.healthyPlatforms(),
+      playbook: await this.deps.playbooks.getActive(),
+    };
 
-    for (;;) {
+    const results = await this.inBatches(wanted, async (platform): Promise<Task | SkippedPlatform> => {
+      const done = existing.find((t) => t.platform === platform);
+      if (done) return done;
+      return this.buildFor(platform, shared);
+    });
+
+    const tasks = results.filter((r): r is Task => "id" in r);
+    const skipped = results.filter((r): r is SkippedPlatform => !("id" in r));
+    if (tasks.length === 0 && existing.length === 0) {
+      throw new NoHealthyPlatformError(skipped.map((s) => `${s.platform}: ${s.reason}`).join("; "));
+    }
+    return { date, tasks, skipped };
+  }
+
+  private async buildFor(platform: Platform, shared: Shared): Promise<Task | SkippedPlatform> {
+    if (!shared.healthy.has(platform)) {
+      return { platform, reason: "no fresh posts. Run collection for this platform on the Health page" };
+    }
+    try {
+      const known = shared.stats.filter((a) => a.arm.platform === platform);
+      const stats: ArmStats[] =
+        known.length > 0 ? known : PLATFORM_FORMATS[platform].map((format) => ({ arm: { platform, format }, pulls: 0, totalReward: 0 }));
       const arm = chooseArm(stats, this.deps.rng, {
-        healthy,
+        healthy: new Set([platform]),
         ...(this.deps.explorationFloor === undefined ? {} : { explorationFloor: this.deps.explorationFloor }),
       });
-      if (!arm) throw new NoHealthyPlatformError();
+      if (!arm) return { platform, reason: "no post format is available" };
 
-      const candidates = await this.deps.ranker.execute([arm.platform]);
-      const source = candidates.find((c) => !used.has(c.post.id))?.post;
-      if (!source) {
-        healthy.delete(arm.platform);
-        continue;
-      }
+      const candidates = await this.deps.ranker.execute([platform]);
+      const source = candidates.find((c) => !shared.used.has(c.post.id))?.post;
+      if (!source) return { platform, reason: "no unused, relevant posts to recreate" };
+      shared.used.add(source.id);
 
       const format = PostFormatSchema.parse(arm.format);
       const enrichment = await this.tryEnrich(source);
-      const playbook = await this.deps.playbooks.getActive();
       const { brief } = await this.briefWriter.execute({
-        niche,
+        niche: shared.niche,
         source,
         enrichment,
         format,
-        playbook: playbook?.content ?? "",
+        playbook: shared.playbook?.content ?? "",
       });
-
-      return this.deps.tasks.insert({
-        date,
-        platform: arm.platform,
+      return await this.deps.tasks.insert({
+        date: shared.date,
+        platform,
         format,
         sourcePostId: source.id,
         brief,
-        playbookId: playbook?.id ?? null,
+        playbookId: shared.playbook?.id ?? null,
       });
+    } catch (error) {
+      return { platform, reason: error instanceof Error ? error.message : String(error) };
     }
+  }
+
+  private async inBatches<T, R>(items: readonly T[], run: (item: T) => Promise<R>): Promise<R[]> {
+    const size = Math.max(1, this.deps.concurrency ?? 4);
+    const out: R[] = [];
+    for (let i = 0; i < items.length; i += size) {
+      out.push(...(await Promise.all(items.slice(i, i + size).map(run))));
+    }
+    return out;
   }
 
   private async tryEnrich(source: StoredPost): Promise<Enrichment | null> {

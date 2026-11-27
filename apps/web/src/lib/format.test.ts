@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactNumber, describeLift, formatLabel, longDate, timeAgo } from "./format";
+import { compactNumber, describeLift, formatLabel, longDate, timeAgo, withArticle } from "./format";
 
 describe("describeLift", () => {
   it("states lift as a multiple of the creator's usual result", () => {
@@ -30,5 +30,13 @@ describe("formatting", () => {
     expect(timeAgo(new Date("2026-11-27T11:15:00Z"), now)).toBe("45 min ago");
     expect(timeAgo(new Date("2026-11-27T06:00:00Z"), now)).toBe("6 h ago");
     expect(timeAgo(new Date("2026-11-20T12:00:00Z"), now)).toBe("7 days ago");
+  });
+});
+
+describe("withArticle", () => {
+  it("picks a or an", () => {
+    expect(withArticle("image post")).toBe("an image post");
+    expect(withArticle("short video")).toBe("a short video");
+    expect(withArticle("thread")).toBe("a thread");
   });
 });

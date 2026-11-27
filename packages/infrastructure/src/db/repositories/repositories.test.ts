@@ -153,17 +153,21 @@ describe("DrizzleTaskRepository", () => {
     inspiration: { url: "https://example.com/p1", authorHandle: "someone" },
   };
 
-  it("stores a task once per date and reports used sources", async () => {
+  it("stores one task per platform per date and reports used sources", async () => {
     const posts = new DrizzlePostRepository(database.db);
     const repo = new DrizzleTaskRepository(database.db);
     const src = await posts.upsert(post(), null);
     const created = await repo.insert({ date: "2026-11-27", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
     expect(created.status).toBe("pending");
-    expect((await repo.findByDate("2026-11-27"))?.id).toBe(created.id);
+    expect((await repo.listByDate("2026-11-27")).map((t) => t.id)).toEqual([created.id]);
     expect(await repo.usedSourcePostIds()).toEqual(new Set([src.id]));
     await expect(
-      repo.insert({ date: "2026-11-27", platform: "x", format: "thread", sourcePostId: src.id, brief, playbookId: null }),
+      repo.insert({ date: "2026-11-27", platform: "reddit", format: "text_post", sourcePostId: src.id, brief, playbookId: null }),
     ).rejects.toThrow();
+    const other = await repo.insert({ date: "2026-11-27", platform: "x", format: "thread", sourcePostId: src.id, brief, playbookId: null });
+    expect((await repo.listByDate("2026-11-27")).map((t) => t.platform)).toEqual(["reddit", "x"]);
+    expect(other.platform).toBe("x");
+    expect(await repo.listByDate("2026-11-28")).toEqual([]);
   });
 
   it("builds arm stats for every platform/format, rewarding by outcome", async () => {

@@ -100,7 +100,7 @@ export interface NewTask {
 }
 
 export interface TaskRepository {
-  findByDate(date: string): Promise<Task | null>;
+  listByDate(date: string): Promise<Task[]>;
   insert(task: NewTask): Promise<Task>;
   usedSourcePostIds(): Promise<Set<string>>;
   armStats(): Promise<ArmStats[]>;

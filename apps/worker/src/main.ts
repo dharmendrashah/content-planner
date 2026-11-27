@@ -30,11 +30,14 @@ const main = async (): Promise<void> => {
       },
       buildDailyTask: async () => {
         try {
-          const task = await services.buildDailyTask.execute();
-          log("daily task ready", { id: task.id, platform: task.platform, format: task.format });
+          const result = await services.buildDailyTask.execute();
+          log("daily tasks ready", {
+            built: result.tasks.map((t) => `${t.platform}:${t.format}`),
+            skipped: result.skipped.map((s) => `${s.platform}: ${s.reason}`),
+          });
         } catch (error) {
           if (!(error instanceof NoApprovedNicheError)) throw error;
-          log("task skipped: no approved niche");
+          log("tasks skipped: no approved niche");
         }
       },
       trackMetrics: async (payload) => {

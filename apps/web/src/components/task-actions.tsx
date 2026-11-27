@@ -9,11 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 
 const Feedback = ({ state }: { state: ActionState }) =>
   state.error ? (
-    <p role="alert" className="text-destructive text-sm">
+    <p role="alert" className="text-destructive text-sm whitespace-pre-line">
       {state.error}
     </p>
   ) : state.notice ? (
-    <p role="status" className="text-ok text-sm">
+    <p role="status" className="text-ok text-sm whitespace-pre-line">
       {state.notice}
     </p>
   ) : null;
@@ -50,13 +50,13 @@ export function SkipForm({ taskId }: { taskId: string }) {
   );
 }
 
-export function BuildTaskForm() {
+export function BuildTaskForm({ label = "Build today's tasks", compact = false }: { label?: string; compact?: boolean }) {
   const [state, action] = useActionState<ActionState>(buildTaskAction, {});
   return (
     <form action={action} className="space-y-3">
       <Feedback state={state} />
-      <SubmitButton size="lg" pendingLabel="Reading the niche… this takes a minute">
-        Build today's task
+      <SubmitButton size={compact ? "sm" : "lg"} variant={compact ? "outline" : "default"} pendingLabel="Writing briefs… a few minutes">
+        {label}
       </SubmitButton>
     </form>
   );

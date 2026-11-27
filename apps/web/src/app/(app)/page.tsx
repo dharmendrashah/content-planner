@@ -1,9 +1,11 @@
 import { ArrowUpRight } from "lucide-react";
+import { PLATFORMS, PlatformSchema } from "@planner/domain";
+import { PlatformStrip } from "@/components/platform-strip";
 import { CopyButton } from "@/components/copy-button";
 import { BuildTaskForm, RecordLinkForm, SkipForm } from "@/components/task-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { compactNumber, describeLift, formatLabel, longDate, PLATFORM_LABEL } from "@/lib/format";
+import { compactNumber, describeLift, formatLabel, longDate, PLATFORM_LABEL, withArticle } from "@/lib/format";
 import { getServices } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
@@ -17,23 +19,24 @@ const STATUS_COPY: Record<string, string> = {
   expired: "Expired",
 };
 
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ platform?: string }> }) {
   const { repositories } = getServices();
   const today = new Date().toISOString().slice(0, 10);
-  const task = await repositories.tasks.findByDate(today);
+  const todays = (await repositories.tasks.listByDate(today)).sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
+  const { platform: requested } = await searchParams;
 
-  if (!task) {
-    const recent = await repositories.tasks.listRecent(5);
+  if (todays.length === 0) {
+    const recent = (await repositories.tasks.listRecent(30)).filter((t) => t.date !== today).slice(0, 8);
     return (
       <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr]">
         <section className="reveal">
           <p className="eyebrow mb-3">{longDate(today)}</p>
-          <h1 className="display text-6xl leading-[0.95] md:text-7xl">No task yet.</h1>
+          <h1 className="display text-6xl leading-[0.95] md:text-7xl">No tasks yet.</h1>
           <p className="text-muted-foreground mt-6 max-w-md">
-            The worker builds one at 06:00. You can build it now. It needs an approved niche and at least one platform with fresh posts.
+            The worker builds one task per platform at 06:00. You can build them now. It needs an approved niche and posts collected in the last day and a half.
           </p>
           <div className="mt-8">
-            <BuildTaskForm />
+            <BuildTaskForm label={`Build today's ${PLATFORMS.length} tasks`} />
           </div>
         </section>
         <Earlier tasks={recent} />
@@ -41,23 +44,43 @@ export default async function TodayPage() {
     );
   }
 
+  const wanted = PlatformSchema.safeParse(requested);
+  const task =
+    (wanted.success ? todays.find((t) => t.platform === wanted.data) : undefined) ??
+    todays.find((t) => t.status === "pending") ??
+    todays[0];
+  if (!task) return null;
+  const posted = todays.filter((t) => t.status !== "pending" && t.status !== "skipped" && t.status !== "expired").length;
+
   const [source, analysis, outcomes, recent] = await Promise.all([
     repositories.posts.findById(task.sourcePostId),
     repositories.analyses.find(task.sourcePostId),
     repositories.learning.recentOutcomes(60),
-    repositories.tasks.listRecent(6),
+    repositories.tasks.listRecent(40),
   ]);
   const mine = outcomes.filter((o) => o.taskId === task.id);
   const platform = PLATFORM_LABEL[task.platform];
   const { brief } = task;
 
+  const missing = PLATFORMS.length - todays.length;
+
   return (
-    <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr]">
+    <div className="space-y-12">
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <p className="eyebrow">
+            {longDate(task.date)} · {todays.length} of {PLATFORMS.length} platforms · {posted} posted
+          </p>
+          {missing > 0 ? <BuildTaskForm label={`Build ${missing} missing`} compact /> : null}
+        </div>
+        <PlatformStrip tasks={todays} selected={task.platform} />
+      </section>
+
+      <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr]">
       <article className="space-y-12">
         <header className="reveal" style={{ "--i": 0 } as React.CSSProperties}>
-          <p className="eyebrow mb-3">{longDate(task.date)}</p>
           <h1 className="display text-6xl leading-[0.95] md:text-7xl">
-            Make a {formatLabel(task.format).toLowerCase()} for <span className="text-signal italic">{platform}</span>.
+            Make {withArticle(formatLabel(task.format).toLowerCase())} for <span className="text-signal italic">{platform}</span>.
           </h1>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <Badge variant="outline">{STATUS_COPY[task.status] ?? task.status}</Badge>
@@ -189,8 +212,9 @@ export default async function TodayPage() {
           </Card>
         ) : null}
 
-        <Earlier tasks={recent.filter((t) => t.id !== task.id)} />
+        <Earlier tasks={recent.filter((t) => t.date !== today).slice(0, 8)} />
       </aside>
+      </div>
     </div>
   );
 }

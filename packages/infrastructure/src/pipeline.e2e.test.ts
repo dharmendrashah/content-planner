@@ -140,10 +140,14 @@ describe("full pipeline against a real database", () => {
       clock,
       explorationFloor: 0,
     });
-    const task = await build.execute();
+    const built = await build.execute();
+    expect(built.tasks).toHaveLength(1);
+    const task = built.tasks[0];
+    if (!task) throw new Error("expected a task");
     expect(task).toMatchObject({ date: "2026-11-27", platform: "reddit", status: "pending" });
     expect(task.brief.inspiration.url).toContain("reddit.com");
-    expect((await build.execute()).id).toBe(task.id);
+    expect(built.skipped.map((s) => s.platform)).toContain("x");
+    expect((await build.execute()).tasks.map((t) => t.id)).toEqual([task.id]);
 
     // 4. The creator posts and pastes the link
     const myUrl = "https://www.reddit.com/r/SaaS/comments/1mine/my_post/";
@@ -206,12 +210,14 @@ describe("full pipeline against a real database", () => {
         return brief;
       },
     ]);
-    const tomorrow = await new BuildDailyTask({
+    const tomorrowResult = await new BuildDailyTask({
       tasks, runs, niche, playbooks,
       ranker: new RankPosts({ posts, analyses, niche, llm: nextLlm, clock }),
       enricher: new ScraplingEnricher(new FakeScraper({ http: { status: 200, body: "<html>" } })),
       llm: nextLlm, rng: createRng(3), clock, explorationFloor: 0,
     }).execute();
+    const tomorrow = tomorrowResult.tasks[0];
+    if (!tomorrow) throw new Error("expected tomorrow's task");
     expect(tomorrow.date).toBe("2026-11-28");
     expect(tomorrow.playbookId).toBe(playbook?.id);
     expect(tomorrow.sourcePostId).not.toBe(task.sourcePostId);

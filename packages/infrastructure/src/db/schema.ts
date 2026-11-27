@@ -112,7 +112,7 @@ export const tasks = pgTable(
     skipReason: text("skip_reason"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("tasks_date_idx").on(t.date)],
+  (t) => [uniqueIndex("tasks_date_platform_idx").on(t.date, t.platform)],
 );
 
 export const collectorRuns = pgTable(

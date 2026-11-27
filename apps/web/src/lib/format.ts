@@ -47,3 +47,6 @@ export const timeAgo = (date: Date, now: Date): string => {
   if (hours < 48) return `${hours} h ago`;
   return `${Math.round(hours / 24)} days ago`;
 };
+
+/** "a" or "an" for a lower-case noun phrase. */
+export const withArticle = (phrase: string): string => `${/^[aeiou]/i.test(phrase) ? "an" : "a"} ${phrase}`;

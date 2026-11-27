@@ -40,9 +40,9 @@ const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
 export class DrizzleTaskRepository implements TaskRepository {
   constructor(private readonly db: Database) {}
 
-  async findByDate(date: string): Promise<Task | null> {
-    const [row] = await this.db.select().from(tasks).where(eq(tasks.date, date)).limit(1);
-    return row ? toTask(row) : null;
+  async listByDate(date: string): Promise<Task[]> {
+    const rows = await this.db.select().from(tasks).where(eq(tasks.date, date)).orderBy(tasks.platform);
+    return rows.map(toTask);
   }
 
   async insert(task: NewTask): Promise<Task> {
