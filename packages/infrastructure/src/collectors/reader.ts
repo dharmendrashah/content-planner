@@ -12,6 +12,8 @@ import { X_API_PATTERN } from "./x/collector";
 import { findTweets, mapTweet } from "./x/mapper";
 import type { Json } from "./shared";
 
+type BrowserPlatform = "tiktok" | "x" | "instagram" | "linkedin";
+
 const asPost = (candidate: unknown): Post | null => {
   const parsed = PostSchema.safeParse(candidate);
   return parsed.success ? parsed.data : null;
@@ -37,6 +39,7 @@ export class PlatformPostReader implements OwnPostReader {
 
   async read(platform: Platform, url: string): Promise<Post | null> {
     if (platform === "reddit") return this.readReddit(url);
+    if (platform === "youtube" || platform === "threads") return null;
     return this.readInBrowser(platform, url);
   }
 
@@ -51,7 +54,7 @@ export class PlatformPostReader implements OwnPostReader {
     return mapped ? asPost(mapped) : null;
   }
 
-  private readInBrowser(platform: Exclude<Platform, "reddit">, url: string): Promise<Post | null> {
+  private readInBrowser(platform: BrowserPlatform, url: string): Promise<Post | null> {
     const pattern = {
       tiktok: TIKTOK_API_PATTERN,
       x: X_API_PATTERN,
@@ -71,7 +74,7 @@ export class PlatformPostReader implements OwnPostReader {
     );
   }
 
-  private mapAll(platform: Exclude<Platform, "reddit">, json: unknown): Record<string, unknown>[] {
+  private mapAll(platform: BrowserPlatform, json: unknown): Record<string, unknown>[] {
     const now = this.clock.now();
     switch (platform) {
       case "tiktok":

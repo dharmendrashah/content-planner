@@ -1,0 +1,82 @@
+import type { Brief, NicheProfile, Platform, PostFormat } from "@planner/domain";
+import type { Candidate } from "../rank-posts";
+import type { StoredPost } from "../ports";
+import type { LlmJudge } from "./llm-judge";
+import type { JudgeReport } from "./report";
+
+const excerpt = (post: StoredPost, n = 360): string =>
+  `- @${post.authorHandle} | ${post.mediaType} | posted ${post.postedAt.toISOString().slice(0, 10)} | ${JSON.stringify(post.metrics)}\n  ${post.text.replace(/\s+/g, " ").slice(0, n)}`;
+
+export const judgeNiche = (judge: LlmJudge, business: string, profile: NicheProfile): Promise<JudgeReport> =>
+  judge.evaluate({
+    step: "niche profile",
+    subject: "expanded niche",
+    criteria: [
+      "Keywords are phrases the buyer or practitioner actually searches or posts about. Generic words like 'marketing' or 'growth' count against it.",
+      "Hashtags and subreddits are real places where this audience talks, and they are active.",
+      "The audience is specific: a role and a company type, not 'business owners'.",
+      "Voice notes work as writing instructions, not adjectives.",
+      "It covers every channel the business actually sells, not only one.",
+    ],
+    material: `Business: ${business}\n\nExpanded profile:\n${JSON.stringify(profile, null, 2)}`,
+  });
+
+export const judgeCollection = (
+  judge: LlmJudge,
+  niche: NicheProfile,
+  platform: Platform,
+  sample: readonly StoredPost[],
+): Promise<JudgeReport> =>
+  judge.evaluate({
+    step: "collection",
+    subject: platform,
+    criteria: [
+      "Most sampled posts are genuinely about the niche, not just sharing a keyword by accident.",
+      "The posts show how practitioners actually talk, with real tactics or takes, rather than spam, job ads or pure self-promotion.",
+      "The mix is useful for finding a pattern worth recreating: a range of formats and hooks, not one repeated template.",
+      "Engagement numbers look plausible for the platform.",
+    ],
+    material: `Niche: ${niche.description}\nAudience: ${niche.audience}\n\nSample of ${sample.length} collected ${platform} posts:\n${sample.map((p) => excerpt(p)).join("\n")}`,
+  });
+
+export const judgeRanking = (
+  judge: LlmJudge,
+  niche: NicheProfile,
+  platform: Platform,
+  finalists: readonly Candidate[],
+): Promise<JudgeReport> =>
+  judge.evaluate({
+    step: "ranking",
+    subject: platform,
+    criteria: [
+      "The top finalist is a strong choice to recreate today: a clear mechanism explains why it spread.",
+      "The business can remake the pattern truthfully with its own experience, without a celebrity audience or invented proof.",
+      "The finalists are ordered sensibly: the first is better than the last for this business.",
+      "None is engagement bait, a giveaway, a pod-boosted post or an off-niche outlier.",
+    ],
+    material: `Niche: ${niche.description}\nAudience: ${niche.audience}\n\nFinalists in rank order:\n${finalists.map((c, i) => `#${i + 1} (score ${c.score.toFixed(2)})\n${excerpt(c.post, 700)}`).join("\n")}`,
+  });
+
+export const judgeBrief = (
+  judge: LlmJudge,
+  input: { niche: NicheProfile; platform: Platform; format: PostFormat; source: StoredPost; brief: Brief; ruleProblems: readonly string[] },
+): Promise<JudgeReport> =>
+  judge.evaluate({
+    step: "brief",
+    subject: `${input.platform} ${input.format}`,
+    criteria: [
+      "The hook would stop a scroll in the first line or two seconds. It is specific, with a number, a stake or a surprise.",
+      "It speaks to this audience's actual problem and the business could credibly say it.",
+      "It recreates the pattern that made the source work, but the wording and the story are the creator's own.",
+      "The creator can post or record it today: concrete beats, no missing assets, no invented statistics or customers.",
+      "It follows the platform's native format and length.",
+      "It reads like a practitioner wrote it. No AI-sounding phrasing, no filler, no engagement bait.",
+    ],
+    material: [
+      `Business and audience: ${input.niche.description} | ${input.niche.audience}`,
+      `Voice: ${input.niche.voiceNotes}`,
+      `Source post that worked (@${input.source.authorHandle}, ${JSON.stringify(input.source.metrics)}):\n${input.source.text.slice(0, 900)}`,
+      `Brief under review:\n${JSON.stringify(input.brief, null, 2)}`,
+      input.ruleProblems.length > 0 ? `Automatic checks already flagged:\n${input.ruleProblems.map((p) => `- ${p}`).join("\n")}` : "Automatic checks found no problems.",
+    ].join("\n\n"),
+  });

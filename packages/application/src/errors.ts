@@ -18,3 +18,10 @@ export class InvalidPostUrlError extends Error {
     this.name = "InvalidPostUrlError";
   }
 }
+
+export class BriefTooCloseError extends Error {
+  constructor(readonly sharedWords: number) {
+    super(`The brief repeats ${sharedWords} words from the source in a row. It must recreate the pattern, not the text.`);
+    this.name = "BriefTooCloseError";
+  }
+}

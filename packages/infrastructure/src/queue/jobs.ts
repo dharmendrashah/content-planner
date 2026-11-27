@@ -28,6 +28,8 @@ export const DEFAULT_SCHEDULE: JobSchedule = {
     x: "30 4 * * *",
     instagram: "45 4 * * *",
     linkedin: "0 5 * * *",
+    youtube: "15 5 * * *",
+    threads: "30 5 * * *",
   },
   buildTaskCron: "0 6 * * *",
   playbookCron: "0 7 * * 0",

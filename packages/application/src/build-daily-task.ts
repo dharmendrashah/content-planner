@@ -1,12 +1,9 @@
 import {
-  type Brief,
-  BriefSchema,
   type Platform,
   PostFormatSchema,
   type Rng,
   type Task,
   chooseArm,
-  longestSharedWordRun,
 } from "@planner/domain";
 import { NoApprovedNicheError } from "./collect-posts";
 import type {
@@ -20,8 +17,8 @@ import type {
   StoredPost,
   TaskRepository,
 } from "./ports";
-import { BRIEF_SYSTEM, briefPrompt } from "./prompts";
 import type { Candidate } from "./rank-posts";
+import { type BriefReviewer, WriteBrief } from "./write-brief";
 
 export interface Ranker {
   execute(platforms?: readonly Platform[]): Promise<Candidate[]>;
@@ -38,6 +35,8 @@ export interface BuildDailyTaskDeps {
   readonly rng: Rng;
   readonly clock: Clock;
   readonly maxSharedWords?: number;
+  readonly maxBriefAttempts?: number;
+  readonly briefReviewer?: BriefReviewer;
   readonly explorationFloor?: number;
 }
 
@@ -48,20 +47,19 @@ export class NoHealthyPlatformError extends Error {
   }
 }
 
-export class BriefTooCloseError extends Error {
-  constructor(readonly sharedWords: number) {
-    super(`The brief repeats ${sharedWords} words from the source in a row. It must recreate the pattern, not the text.`);
-    this.name = "BriefTooCloseError";
-  }
-}
-
 const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
 
-const briefText = (brief: Brief): string =>
-  [brief.hook, brief.caption, brief.script ?? "", ...brief.structure.map((s) => s.note)].join("\n");
-
 export class BuildDailyTask {
-  constructor(private readonly deps: BuildDailyTaskDeps) {}
+  private readonly briefWriter: WriteBrief;
+
+  constructor(private readonly deps: BuildDailyTaskDeps) {
+    this.briefWriter = new WriteBrief({
+      llm: deps.llm,
+      ...(deps.briefReviewer ? { reviewer: deps.briefReviewer } : {}),
+      ...(deps.maxSharedWords === undefined ? {} : { maxSharedWords: deps.maxSharedWords }),
+      ...(deps.maxBriefAttempts === undefined ? {} : { maxAttempts: deps.maxBriefAttempts }),
+    });
+  }
 
   async execute(): Promise<Task> {
     const date = isoDate(this.deps.clock.now());
@@ -92,7 +90,7 @@ export class BuildDailyTask {
       const format = PostFormatSchema.parse(arm.format);
       const enrichment = await this.tryEnrich(source);
       const playbook = await this.deps.playbooks.getActive();
-      const brief = await this.writeBrief({
+      const { brief } = await this.briefWriter.execute({
         niche,
         source,
         enrichment,
@@ -117,28 +115,5 @@ export class BuildDailyTask {
     } catch {
       return null;
     }
-  }
-
-  private async writeBrief(input: Omit<Parameters<typeof briefPrompt>[0], "feedback">): Promise<Brief> {
-    const limit = this.deps.maxSharedWords ?? 12;
-    const sourceTexts = [input.source.text, input.enrichment?.fullText, input.enrichment?.transcript].filter(
-      (t): t is string => typeof t === "string" && t.length > 0,
-    );
-    let feedback: string | undefined;
-    let shared = 0;
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const brief = await this.deps.llm.generateObject({
-        schema: BriefSchema,
-        system: BRIEF_SYSTEM,
-        prompt: briefPrompt({ ...input, ...(feedback === undefined ? {} : { feedback }) }),
-      });
-      shared = Math.max(...sourceTexts.map((t) => longestSharedWordRun(briefText(brief), t)));
-      if (shared < limit) {
-        return { ...brief, inspiration: { url: input.source.url, authorHandle: input.source.authorHandle } };
-      }
-      feedback = `You repeated ${shared} words from the source in a row. Rewrite every line in new words.`;
-    }
-    throw new BriefTooCloseError(shared);
   }
 }

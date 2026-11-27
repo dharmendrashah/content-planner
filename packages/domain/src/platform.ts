@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PLATFORMS = ["linkedin", "x", "reddit", "instagram", "tiktok"] as const;
+export const PLATFORMS = ["linkedin", "x", "reddit", "instagram", "tiktok", "youtube", "threads"] as const;
 export const PlatformSchema = z.enum(PLATFORMS);
 export type Platform = z.infer<typeof PlatformSchema>;
 
@@ -21,4 +21,6 @@ export const PLATFORM_FORMATS: Readonly<Record<Platform, readonly PostFormat[]>>
   reddit: ["discussion", "text_post"],
   instagram: ["short_video", "carousel", "image_post"],
   tiktok: ["short_video"],
+  youtube: ["short_video"],
+  threads: ["text_post"],
 };

@@ -106,7 +106,11 @@ describe("full pipeline against a real database", () => {
     // 2. Rank + 3. Build the daily task
     const brief = {
       hook: "I quit planning and shipped in public",
-      structure: [{ beat: "Claim", note: "State the result first" }],
+      structure: [
+        { beat: "Claim", note: "State the result first" },
+        { beat: "Proof", note: "Show one real figure" },
+        { beat: "Ask", note: "End on a question" },
+      ],
       whatToChange: ["Swap in your own numbers"],
       caption: "Ship first, plan later.",
       suggestedPostTime: "Tuesday 09:00",

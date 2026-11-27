@@ -9,6 +9,8 @@ const ALLOWED_HOSTS: Readonly<Record<Platform, readonly string[]>> = {
   linkedin: ["www.linkedin.com", "linkedin.com"],
   instagram: ["www.instagram.com", "instagram.com"],
   tiktok: ["www.tiktok.com", "tiktok.com"],
+  youtube: ["www.youtube.com", "youtube.com", "youtu.be"],
+  threads: ["www.threads.com", "threads.com", "www.threads.net", "threads.net"],
 };
 
 export class DisallowedUrlError extends Error {

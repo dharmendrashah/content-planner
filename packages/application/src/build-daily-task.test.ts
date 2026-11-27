@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@planner/domain";
 import {
-  BriefTooCloseError,
   BuildDailyTask,
   NoHealthyPlatformError,
   type Ranker,
 } from "./build-daily-task";
 import { NoApprovedNicheError } from "./collect-posts";
+import { BriefTooCloseError } from "./errors";
 import type { Candidate } from "./rank-posts";
 import type { StoredPost } from "./ports";
 import {
@@ -30,7 +30,11 @@ const source = (id: string, platform: StoredPost["platform"] = "reddit", text = 
 
 const brief = (overrides: Record<string, unknown> = {}) => ({
   hook: "I stopped planning and started shipping",
-  structure: [{ beat: "Hook", note: "Open with the claim" }],
+  structure: [
+    { beat: "Hook", note: "Open with the claim" },
+    { beat: "Proof", note: "Show one real number" },
+    { beat: "Ask", note: "End on a question" },
+  ],
   whatToChange: ["Use your own numbers"],
   caption: "Ship first.",
   suggestedPostTime: "Tuesday 09:00",

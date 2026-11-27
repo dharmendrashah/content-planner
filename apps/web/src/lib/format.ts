@@ -6,6 +6,8 @@ export const PLATFORM_LABEL: Readonly<Record<Platform, string>> = {
   reddit: "Reddit",
   instagram: "Instagram",
   tiktok: "TikTok",
+  youtube: "YouTube",
+  threads: "Threads",
 };
 
 export const FORMAT_LABEL: Readonly<Record<PostFormat, string>> = {

@@ -18,6 +18,8 @@ const HOSTS: Readonly<Record<Platform, readonly string[]>> = {
   linkedin: ["linkedin.com", "www.linkedin.com"],
   instagram: ["instagram.com", "www.instagram.com"],
   tiktok: ["tiktok.com", "www.tiktok.com", "vm.tiktok.com"],
+  youtube: ["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"],
+  threads: ["threads.com", "www.threads.com", "threads.net", "www.threads.net"],
 };
 
 export const urlBelongsToPlatform = (platform: Platform, url: string): boolean => {
