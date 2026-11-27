@@ -4,6 +4,7 @@ import {
   type PostFormat,
   longestSharedWordRun,
   slopFindings,
+  unsupportedClaims,
 } from "@planner/domain";
 import type { StoredPost } from "../ports";
 import { type RuleCheck, rulesReport } from "./report";
@@ -65,6 +66,7 @@ export const checkBrief = (input: BriefCheckInput) => {
   const { brief, platform, format } = input;
   const shared = Math.max(0, ...input.sourceTexts.map((t) => longestSharedWordRun(briefText(brief), t)));
   const slop = slopFindings(briefText(brief));
+  const claims = unsupportedClaims(briefText(brief));
   const limit = CAPTION_LIMIT[platform];
   const hookWords = brief.hook.trim().split(/\s+/).length;
   const needsScript = format === "short_video";
@@ -72,6 +74,7 @@ export const checkBrief = (input: BriefCheckInput) => {
   const checks: RuleCheck[] = [
     { name: "original wording", pass: shared < input.maxSharedWords, detail: `longest run copied from the source is ${shared} words` },
     { name: "no AI tells", pass: slop.length === 0, detail: slop.length === 0 ? "no flagged phrases" : slop.map((s) => `${s.rule}: "${s.match}"`).join("; ") },
+    { name: "no invented results", pass: claims.length === 0, detail: claims.length === 0 ? "no first-person results or figures" : `states results as the creator's own: ${claims.map((c) => `"${c.slice(0, 90)}"`).join("; ")}` },
     { name: "short hook", pass: hookWords <= 25, detail: `${hookWords} words` },
     { name: "caption fits the platform", pass: limit === undefined || brief.caption.length <= limit, detail: `${brief.caption.length} characters, limit ${limit ?? "none"}` },
     { name: "enough structure", pass: brief.structure.length >= 3, detail: `${brief.structure.length} beats` },

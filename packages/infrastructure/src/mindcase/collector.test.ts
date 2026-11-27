@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLATFORMS, PostSchema, type NicheProfile, type Platform } from "@planner/domain";
 import { MindcaseClient, MindcaseError } from "./client";
-import { MindcaseCollector } from "./collector";
+import { MindcaseCollector, dropEmptyAndRepeats } from "./collector";
 import { PLATFORM_SPECS } from "./platforms";
 import { MindcasePostReader } from "./reader";
 import linkedin from "./fixtures/linkedin-posts.json";
@@ -49,7 +49,7 @@ describe.each(PLATFORMS)("mindcase %s mapping (real sample data)", (platform) =>
 
   it("collects through the client and returns an ok batch", async () => {
     const fake = new FakeMindcase(() => FIXTURES[platform]);
-    const batch = await new MindcaseCollector(platform, fake, () => now).collect({ niche, limit: 30 });
+    const batch = await new MindcaseCollector(platform, fake, () => now, 0).collect({ niche, limit: 30 });
     expect(batch.status).toBe("ok");
     expect(batch.posts.length).toBeGreaterThan(0);
     expect(fake.calls.every((c) => c.agent === PLATFORM_SPECS[platform].agent)).toBe(true);
@@ -119,6 +119,29 @@ describe("mindcase collector behaviour", () => {
       throw new TypeError("bug");
     });
     await expect(new MindcaseCollector("x", fake, () => now).collect({ niche, limit: 5 })).rejects.toThrow("bug");
+  });
+});
+
+describe("dropEmptyAndRepeats", () => {
+  it("drops link-only posts and identical repeats, keeps short posts on video platforms", () => {
+    const rows = [
+      { text: "https://t.co/abc123" },
+      { text: "A genuinely useful tip about cold email deliverability and warm-up." },
+      { text: "a genuinely useful tip about cold email deliverability and warm-up.  " },
+      { text: "Short but fine #fyp" },
+    ];
+    expect(dropEmptyAndRepeats(rows, 25).map((r) => r["text"])).toEqual(["A genuinely useful tip about cold email deliverability and warm-up."]);
+    expect(dropEmptyAndRepeats(rows, 10).map((r) => r.text)).toEqual(["A genuinely useful tip about cold email deliverability and warm-up.", "Short but fine #fyp"]);
+  });
+
+  it("is applied by the collector so link-only X posts never reach ranking", async () => {
+    const fake = new FakeMindcase(() => [
+      { tweetId: "1", tweetUrl: "https://x.com/a/status/1", tweetText: "https://t.co/xyz", postedDate: "2026-11-26T10:00:00Z", likes: 50, author: { handle: "a" } },
+      { tweetId: "2", tweetUrl: "https://x.com/b/status/2", tweetText: "Put your sending domain on a separate subdomain and warm it for 14 days.", postedDate: "2026-11-26T10:00:00Z", likes: 50, author: { handle: "b" } },
+    ]);
+    const batch = await new MindcaseCollector("x", fake, () => now).collect({ niche, limit: 30 });
+    expect(batch.posts.map((p) => p.externalId)).toEqual(["2"]);
+    expect(batch.invalidCount).toBe(0);
   });
 });
 

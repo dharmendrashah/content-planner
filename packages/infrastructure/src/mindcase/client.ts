@@ -59,17 +59,18 @@ export class MindcaseClient {
   async run(agent: string, params: Record<string, unknown>): Promise<unknown[]> {
     const idempotencyKey = randomUUID();
     let job = await this.start(agent, params, idempotencyKey);
+    const jobId = job.job_id;
     const deadline = Date.now() + this.maxWaitMs;
 
     while (job.status !== "completed") {
-      if (END_STATES.includes(job.status) || job.status === "failed") throw this.jobError(agent, job);
-      if (!job.job_id) throw new MindcaseError("failed", `${agent} returned no job id`, agent);
+      if (END_STATES.includes(job.status)) throw this.jobError(agent, job);
+      if (!jobId) throw new MindcaseError("failed", `${agent} returned no job id`, agent);
       if (Date.now() > deadline) throw new MindcaseError("failed", `${agent} did not finish in time`, agent);
       await this.sleep(this.pollMs);
-      job = await this.results(agent, job.job_id);
+      job = await this.results(agent, jobId);
     }
 
-    if (job.truncated && job.job_id) job = await this.results(agent, job.job_id);
+    if (job.truncated && jobId) job = await this.results(agent, jobId);
     return job.data ?? [];
   }
 

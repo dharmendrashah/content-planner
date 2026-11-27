@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { type Platform, isTooSimilar, rankStage1 } from "@planner/domain";
+import { type NicheProfile, type Platform, isTooSimilar, rankStage1 } from "@planner/domain";
 import type { AnalysisRepository, Clock, LlmClient, NicheRepository, PostRepository, StoredPost } from "./ports";
 import { NoApprovedNicheError } from "./collect-posts";
 import { RANK_SYSTEM, rankPrompt } from "./prompts";
+import type { FilterOutcome, RelevanceFilter } from "./relevance-filter";
 
 export interface RankConfig {
   readonly windowDays: number;
@@ -50,6 +51,8 @@ export interface RankDeps {
   readonly llm: LlmClient;
   readonly clock: Clock;
   readonly config?: RankConfig;
+  readonly relevance?: RelevanceFilter;
+  readonly onFiltered?: (platform: Platform, outcome: FilterOutcome) => void;
 }
 
 const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
@@ -64,9 +67,10 @@ export class RankPosts {
 
     const now = this.deps.clock.now();
     const since = new Date(now.getTime() - config.windowDays * 86_400_000);
-    const pool = (await this.deps.posts.listCollectedSince(since)).filter(
+    let pool = (await this.deps.posts.listCollectedSince(since)).filter(
       (p) => platforms === undefined || platforms.includes(p.platform),
     );
+    if (this.deps.relevance) pool = await this.screen(niche, pool);
     const own = await this.deps.posts.listRecentOwn(config.ownPostsToAvoid);
     const ownVectors = own.flatMap((p) => (p.embedding ? [p.embedding] : []));
 
@@ -124,5 +128,16 @@ export class RankPosts {
       results.push(...kept);
     }
     return results;
+  }
+
+  private async screen(niche: NicheProfile, pool: StoredPost[]): Promise<StoredPost[]> {
+    const filter = this.deps.relevance;
+    if (!filter) return pool;
+    const platforms = [...new Set(pool.map((p) => p.platform))];
+    const outcomes = await Promise.all(
+      platforms.map(async (platform) => ({ platform, outcome: await filter.filter(niche, pool.filter((p) => p.platform === platform)) })),
+    );
+    for (const { platform, outcome } of outcomes) this.deps.onFiltered?.(platform, outcome);
+    return outcomes.flatMap((o) => o.outcome.kept);
   }
 }

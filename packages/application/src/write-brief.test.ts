@@ -12,7 +12,7 @@ const source = (text = "Most founders fail because they never talk to customers 
 });
 
 const brief = (overrides: Record<string, unknown> = {}) => ({
-  hook: "We sent 600 emails and booked 14 calls",
+  hook: "600 cold emails can book zero calls when the list is wrong",
   structure: [
     { beat: "Claim", note: "State the numbers" },
     { beat: "Method", note: "Show the sequence" },
@@ -83,7 +83,7 @@ describe("WriteBrief", () => {
   });
 
   it("never accepts a brief that copies the source, even with a glowing review", async () => {
-    const text = "We sent 600 emails and booked 14 calls with the exact same sequence every week for a year";
+    const text = "600 cold emails can book zero calls when the list is wrong with the exact same sequence every week for a year";
     const copied = brief({ hook: text });
     const llm = new ScriptedLlm([copied, copied]);
     const r = reviewer([]);

@@ -20,6 +20,18 @@ describe("LlmJudge", () => {
     expect(llm.prompts[0]).toContain("2. second");
     expect(llm.prompts[0]).toContain("THE-MATERIAL");
   });
+  it("fails a high-scoring verdict that reports fabricated claims", async () => {
+    const llm = new ScriptedLlm([{ ...verdict(9), fabricatedClaims: true }]);
+    const r = await new LlmJudge(llm, 7).evaluate({ step: "brief", subject: "x", criteria: ["a"], material: "m" });
+    expect(r).toMatchObject({ score: 9, fabricatedClaims: true, pass: false });
+  });
+
+  it("tells the model today's date so real recent dates are not called future dates", async () => {
+    const llm = new ScriptedLlm([verdict(8)]);
+    await new LlmJudge(llm, 7, () => new Date("2026-11-27T10:00:00Z")).evaluate({ step: "s", subject: "t", criteria: ["a"], material: "m" });
+    expect(llm.prompts[0]).toContain("Today is 2026-11-27");
+  });
+
   it("rejects a verdict outside 0 to 10", async () => {
     await expect(new LlmJudge(new ScriptedLlm([verdict(11)])).evaluate({ step: "s", subject: "t", criteria: ["a"], material: "m" })).rejects.toThrow();
   });

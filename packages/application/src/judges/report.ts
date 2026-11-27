@@ -5,6 +5,7 @@ export const VerdictSchema = z.object({
   strengths: z.array(z.string()).max(6),
   problems: z.array(z.string()).max(8),
   fixes: z.array(z.string()).max(6),
+  fabricatedClaims: z.boolean().default(false),
 });
 export type Verdict = z.infer<typeof VerdictSchema>;
 
@@ -32,5 +33,6 @@ export const rulesReport = (step: string, subject: string, checks: readonly Rule
     strengths: checks.filter((c) => c.pass).map((c) => `${c.name}: ${c.detail}`),
     problems: failed.map((c) => `${c.name}: ${c.detail}`),
     fixes: [],
+    fabricatedClaims: false,
   };
 };

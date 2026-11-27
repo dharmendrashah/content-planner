@@ -14,6 +14,7 @@ export const judgeNiche = (judge: LlmJudge, business: string, profile: NicheProf
     criteria: [
       "Keywords are phrases the buyer or practitioner actually searches or posts about. Generic words like 'marketing' or 'growth' count against it.",
       "Hashtags and subreddits are real places where this audience talks, and they are active.",
+      "No keyword is a word that means something else in a different field. Single words like 'outbound' or 'clay' fail unless paired with context.",
       "The audience is specific: a role and a company type, not 'business owners'.",
       "Voice notes work as writing instructions, not adjectives.",
       "It covers every channel the business actually sells, not only one.",
@@ -68,15 +69,35 @@ export const judgeBrief = (
       "The hook would stop a scroll in the first line or two seconds. It is specific, with a number, a stake or a surprise.",
       "It speaks to this audience's actual problem and the business could credibly say it.",
       "It recreates the pattern that made the source work, but the wording and the story are the creator's own.",
-      "The creator can post or record it today: concrete beats, no missing assets, no invented statistics or customers.",
+      "The creator can post or record it today: concrete beats and no missing assets. At most one clearly marked placeholder for a real figure is acceptable. More than one means it is not ready.",
+      "It contains no invented results. The only facts supplied about the creator are in the business description. A claim like 'we ran', 'our clients' or 'I tracked' with a figure is fabricated.",
       "It follows the platform's native format and length.",
       "It reads like a practitioner wrote it. No AI-sounding phrasing, no filler, no engagement bait.",
     ],
     material: [
-      `Business and audience: ${input.niche.description} | ${input.niche.audience}`,
+      `Facts supplied about the creator (the only ones): ${input.niche.description}`,
+      `Audience: ${input.niche.audience}`,
       `Voice: ${input.niche.voiceNotes}`,
       `Source post that worked (@${input.source.authorHandle}, ${JSON.stringify(input.source.metrics)}):\n${input.source.text.slice(0, 900)}`,
       `Brief under review:\n${JSON.stringify(input.brief, null, 2)}`,
       input.ruleProblems.length > 0 ? `Automatic checks already flagged:\n${input.ruleProblems.map((p) => `- ${p}`).join("\n")}` : "Automatic checks found no problems.",
     ].join("\n\n"),
+  });
+
+export const judgeRelevanceFilter = (
+  judge: LlmJudge,
+  niche: NicheProfile,
+  platform: Platform,
+  kept: readonly StoredPost[],
+  dropped: readonly { post: StoredPost; reason: string }[],
+): Promise<JudgeReport> =>
+  judge.evaluate({
+    step: "relevance filter",
+    subject: platform,
+    criteria: [
+      "Posts that were kept are genuinely about the niche and useful to this audience.",
+      "Posts that were dropped really were off-niche, bait or self-promotion. Wrongly dropping a strong on-niche post counts against it.",
+      "The stated reasons for dropping are accurate and specific.",
+    ],
+    material: `Niche: ${niche.description}\nAudience: ${niche.audience}\n\nKEPT (${kept.length} total, sample):\n${kept.slice(0, 6).map((p) => excerpt(p, 260)).join("\n")}\n\nDROPPED (${dropped.length} total, sample):\n${dropped.slice(0, 8).map((d) => `${excerpt(d.post, 220)}\n  reason given: ${d.reason}`).join("\n")}`,
   });

@@ -39,6 +39,18 @@ describe("MindcaseClient.run", () => {
     expect(sleep).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps polling with the id from the start response, because poll responses carry no job_id", async () => {
+    const { client, fetchMock } = make([
+      json({ job_id: "j9", status: "running" }),
+      json({ status: "running", message: "Job is running.", row_count: 15 }),
+      json({ status: "running", row_count: 40 }),
+      json({ status: "completed", data: [{ ok: 1 }] }),
+    ]);
+    expect(await client.run("threads/posts", {})).toEqual([{ ok: 1 }]);
+    const polled = fetchMock.mock.calls.slice(1).map((c: unknown[]) => c[0] as string);
+    expect(polled).toEqual(Array(3).fill("https://api.mindcase.co/v1/jobs/j9/results"));
+  });
+
   it("re-reads the full result when the inline rows are truncated", async () => {
     const { client } = make([
       json({ job_id: "j3", status: "completed", truncated: true, data: [{ i: 1 }] }),

@@ -4,6 +4,26 @@ import { finalize, statusFor } from "../collectors/shared";
 import { MindcaseError, type MindcaseClient } from "./client";
 import { PLATFORM_SPECS, type PlatformSpec } from "./platforms";
 
+const MIN_TEXT: Readonly<Record<Platform, number>> = { linkedin: 25, x: 25, reddit: 15, threads: 25, instagram: 10, tiktok: 10, youtube: 10 };
+
+const URL_PATTERN = /https?:\/\/\S+/g;
+
+/** Drops link-only posts and repeats of the same text, which waste ranking slots. These are skipped on purpose, not counted invalid. */
+export const dropEmptyAndRepeats = <T extends { text?: unknown }>(candidates: readonly T[], minText: number): T[] => {
+  const seen = new Set<string>();
+  const kept: T[] = [];
+  for (const candidate of candidates) {
+    const text = typeof candidate.text === "string" ? candidate.text : "";
+    const plain = text.replace(URL_PATTERN, " ").replace(/\s+/g, " ").trim();
+    if (plain.length < minText) continue;
+    const key = plain.toLowerCase().slice(0, 160);
+    if (plain.length >= 40 && seen.has(key)) continue;
+    seen.add(key);
+    kept.push(candidate);
+  }
+  return kept;
+};
+
 export interface RunRecord {
   readonly agent: string;
   readonly params: Record<string, unknown>;
@@ -20,6 +40,7 @@ export class MindcaseCollector implements Collector {
     platform: Platform,
     private readonly client: Pick<MindcaseClient, "run">,
     private readonly now: () => Date = () => new Date(),
+    private readonly minText: number = MIN_TEXT[platform],
   ) {
     this.platform = platform;
     this.spec = PLATFORM_SPECS[platform];
@@ -51,8 +72,10 @@ export class MindcaseCollector implements Collector {
       return { status, posts: [], invalidCount: 0, error: worst?.message ?? "Mindcase failed" };
     }
 
-    const candidates = rows.map((r) => this.spec.map(r)).filter((c): c is Record<string, unknown> => c !== null);
-    const { posts, invalidCount } = finalize(candidates, candidates.length, plan.limit);
+    const mapped = rows.map((r) => this.spec.map(r)).filter((c): c is Record<string, unknown> => c !== null);
+    const validated = finalize(mapped, mapped.length, Number.MAX_SAFE_INTEGER);
+    const posts = dropEmptyAndRepeats(validated.posts, this.minText).slice(0, plan.limit);
+    const invalidCount = validated.invalidCount;
     return {
       status: statusFor(posts.length, invalidCount),
       posts,

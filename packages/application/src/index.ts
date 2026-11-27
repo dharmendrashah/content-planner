@@ -15,3 +15,4 @@ export * from "./judges/report";
 export * from "./judges/rules";
 export * from "./judges/steps";
 export * from "./write-brief";
+export * from "./relevance-filter";

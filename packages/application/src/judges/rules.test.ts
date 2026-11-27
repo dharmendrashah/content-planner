@@ -58,7 +58,7 @@ describe("checkRanking", () => {
 
 describe("checkBrief", () => {
   const brief: Brief = {
-    hook: "We sent 600 emails and booked 14 calls",
+    hook: "600 cold emails can book zero calls when the list is wrong",
     structure: [
       { beat: "Claim", note: "State the numbers" },
       { beat: "Method", note: "Show the sequence" },
@@ -85,6 +85,15 @@ describe("checkBrief", () => {
     const tweet = checkBrief({ ...input, platform: "x", brief: { ...brief, caption: "x".repeat(300) } });
     expect(tweet.report.problems.join()).toContain("caption fits");
   });
+  it("fails a brief that states results as the creator's own, but not placeholders or advice", () => {
+    const invented = checkBrief({ ...input, brief: { ...brief, hook: "We ran $40k a month in pipeline for a year" } });
+    expect(invented.report.problems.join()).toContain("no invented results");
+    const placeholder = checkBrief({ ...input, brief: { ...brief, hook: "We booked [your number] calls from [your number] emails" } });
+    expect(placeholder.report.pass).toBe(true);
+    const advice = checkBrief({ ...input, brief: { ...brief, hook: "Cap every inbox at 25 sends a day" } });
+    expect(advice.report.pass).toBe(true);
+  });
+
   it("requires a script and shots for video", () => {
     expect(checkBrief({ ...input, platform: "tiktok", format: "short_video" }).report.problems.join()).toContain("video has script");
     const ok = checkBrief({ ...input, platform: "tiktok", format: "short_video", brief: { ...brief, script: "Say it.", shotList: ["face", "screen"] } });
