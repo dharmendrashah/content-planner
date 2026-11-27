@@ -196,6 +196,10 @@ importers:
       '@planner/infrastructure':
         specifier: workspace:*
         version: link:../../packages/infrastructure
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
 
   packages/application:
     dependencies:

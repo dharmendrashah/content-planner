@@ -9,6 +9,8 @@ const EnvSchema = z
     LLM_MODEL: z.string().min(1).default("gemini-3.5-flash"),
     EMBEDDING_PROVIDER: z.enum(["local", "openai"]).default("local"),
     OPENAI_API_KEY: z.string().min(1).optional(),
+    SCRAPLING_STATE_DIR: z.string().min(1).default("/app/state"),
+    SCHEDULE_TZ: z.string().min(1).default("UTC"),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   })
   .refine((env) => env.EMBEDDING_PROVIDER !== "openai" || env.OPENAI_API_KEY !== undefined, {
