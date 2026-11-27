@@ -60,6 +60,13 @@ describe("RedditCollector", () => {
     expect(batch.status).toBe("rate_limited");
   });
 
+  it("tells the user how to fix a 403 block", async () => {
+    const scraper = new FakeScraper({ http: { status: 403, body: "You've been blocked by network security." } });
+    const batch = await new RedditCollector(scraper).collect({ niche: contractNiche, limit: 10 });
+    expect(batch.status).toBe("failed");
+    expect(batch.error).toContain("REDDIT_CLIENT_ID");
+  });
+
   it("explains a block page instead of crashing", async () => {
     const scraper = new FakeScraper({ http: { status: 200, body: "<html>blocked</html>" } });
     const batch = await new RedditCollector(scraper).collect({ niche: contractNiche, limit: 10 });

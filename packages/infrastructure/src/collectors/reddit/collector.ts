@@ -1,5 +1,5 @@
 import type { CollectedBatch, CollectionPlan, Collector } from "@planner/application";
-import type { Scraper } from "../../scrapling/types";
+import type { HttpGetter } from "../../scrapling/types";
 import { failedBatch, finalize, guard, statusFor } from "../shared";
 import { extractListingChildren, mapRedditChild } from "./mapper";
 
@@ -15,7 +15,7 @@ const parseJson = (body: string): unknown => {
 export class RedditCollector implements Collector {
   readonly platform = "reddit" as const;
 
-  constructor(private readonly scraper: Scraper) {}
+  constructor(private readonly scraper: HttpGetter) {}
 
   collect(plan: CollectionPlan): Promise<CollectedBatch> {
     return guard(async () => {
@@ -31,6 +31,11 @@ export class RedditCollector implements Collector {
       for (const url of urls) {
         const response = await this.scraper.httpGet(url, HEADERS);
         if (response.status === 429) return failedBatch("Reddit is rate limiting this server.", "rate_limited");
+        if (response.status === 403) {
+          return failedBatch(
+            "Reddit blocked this server. Set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET to use the official API.",
+          );
+        }
         if (response.status >= 400) return failedBatch(`Reddit returned HTTP ${response.status}.`);
 
         let payload: unknown;

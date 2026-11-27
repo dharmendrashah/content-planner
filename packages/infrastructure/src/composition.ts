@@ -15,6 +15,7 @@ import {
 import { InstagramCollector } from "./collectors/instagram/collector";
 import { LinkedInCollector } from "./collectors/linkedin/collector";
 import { PlatformPostReader } from "./collectors/reader";
+import { RedditApiClient } from "./collectors/reddit/api";
 import { RedditCollector } from "./collectors/reddit/collector";
 import { TikTokCollector } from "./collectors/tiktok/collector";
 import { XCollector } from "./collectors/x/collector";
@@ -56,17 +57,21 @@ export const createServices = (env: Env) => {
   const scraper = new LazyScraper(env.SCRAPLING_MCP_URL, env.SCRAPLING_MCP_AUTH_TOKEN);
   const embedder = createEmbedder(env);
   const llm = createGeminiClient(env.LLM_MODEL);
+  const redditHttp =
+    env.REDDIT_CLIENT_ID && env.REDDIT_CLIENT_SECRET
+      ? new RedditApiClient({ clientId: env.REDDIT_CLIENT_ID, clientSecret: env.REDDIT_CLIENT_SECRET })
+      : scraper;
   const state = (platform: string) => `${env.SCRAPLING_STATE_DIR}/${platform}.json`;
 
   const collectors: Collector[] = [
-    new RedditCollector(scraper),
+    new RedditCollector(redditHttp),
     new TikTokCollector(scraper, state("tiktok")),
     new XCollector(scraper, state("x")),
     new InstagramCollector(scraper, state("instagram")),
     new LinkedInCollector(scraper, clock, state("linkedin")),
   ];
 
-  const reader = new PlatformPostReader(scraper, clock, (platform) => state(platform));
+  const reader = new PlatformPostReader(scraper, clock, (platform) => state(platform), redditHttp);
   const scheduler = new LazyTrackingScheduler(() => startBossClient(env.DATABASE_URL));
 
   const rankPosts = new RankPosts({ posts, analyses, niche, llm, clock });
@@ -82,7 +87,7 @@ export const createServices = (env: Env) => {
       niche,
       playbooks,
       ranker: rankPosts,
-      enricher: new ScraplingEnricher(scraper),
+      enricher: new ScraplingEnricher(redditHttp),
       llm,
       rng: createRng(Date.now()),
       clock,

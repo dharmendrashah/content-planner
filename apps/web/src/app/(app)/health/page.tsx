@@ -25,7 +25,7 @@ export default async function HealthPage() {
     <div className="space-y-14">
       <section className="reveal">
         <p className="eyebrow mb-3">Health</p>
-        <h1 className="display mb-8 text-6xl leading-[0.95]">Is each platform feeding you?</h1>
+        <h1 className="display mb-8 text-6xl leading-[0.95]">Which platforms are feeding you.</h1>
         <Table>
           <TableHeader>
             <TableRow>

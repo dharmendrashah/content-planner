@@ -35,6 +35,12 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "openai", OPENAI_API_KEY: "" })).toThrow(/OPENAI_API_KEY/);
   });
 
+  it("needs both Reddit credentials or neither", () => {
+    expect(parseEnv(base).REDDIT_CLIENT_ID).toBeUndefined();
+    expect(() => parseEnv({ ...base, REDDIT_CLIENT_ID: "id" })).toThrow(/REDDIT_CLIENT_SECRET/);
+    expect(parseEnv({ ...base, REDDIT_CLIENT_ID: "id", REDDIT_CLIENT_SECRET: "s" }).REDDIT_CLIENT_ID).toBe("id");
+  });
+
   it("rejects an unknown embedding provider", () => {
     expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "cohere" })).toThrow(/EMBEDDING_PROVIDER/);
   });

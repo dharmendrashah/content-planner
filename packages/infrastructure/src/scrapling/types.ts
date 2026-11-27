@@ -30,8 +30,11 @@ export interface BrowserOptions {
   readonly headless?: boolean;
 }
 
-export interface Scraper {
+export interface HttpGetter {
   httpGet(url: string, headers?: Readonly<Record<string, string>>): Promise<HttpResult>;
+}
+
+export interface Scraper extends HttpGetter {
   withBrowser<T>(run: (session: BrowserSession) => Promise<T>, options?: BrowserOptions): Promise<T>;
 }
 

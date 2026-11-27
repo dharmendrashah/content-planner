@@ -1,6 +1,6 @@
 import type { Enricher, Enrichment, StoredPost } from "@planner/application";
 import type { Platform } from "@planner/domain";
-import type { Scraper } from "../scrapling/types";
+import type { HttpGetter } from "../scrapling/types";
 import { isRecord, pick, str } from "../collectors/shared";
 
 const ALLOWED_HOSTS: Readonly<Record<Platform, readonly string[]>> = {
@@ -42,7 +42,7 @@ const redditComments = (payload: unknown): string[] => {
 };
 
 export class ScraplingEnricher implements Enricher {
-  constructor(private readonly scraper: Scraper) {}
+  constructor(private readonly scraper: HttpGetter) {}
 
   async enrich(post: StoredPost): Promise<Enrichment> {
     assertAllowedUrl(post.platform, post.url);

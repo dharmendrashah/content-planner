@@ -111,7 +111,7 @@ Each collector has a thin fetch step using `ScraplingClient` and a pure mapper f
 
 | Platform | Method | Login |
 |---|---|---|
-| Reddit | Public JSON listings through plain HTTP. Fallback: free OAuth API client behind the same interface | No |
+| Reddit | Official OAuth API (free app-only token) when `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` are set. Anonymous public JSON is the fallback, but Reddit blocks it from most servers (confirmed 403 on 2026-11-27, including through the stealth browser) | App credentials, no user login |
 | TikTok | Stealth browser on hashtag and search pages, parse embedded page JSON | Mostly no |
 | X | Logged-in session, capture internal timeline and search API responses | Yes |
 | Instagram | Logged-in session on hashtag and Reels pages. Own insights via Graph API where possible | Yes |
@@ -223,3 +223,10 @@ Each sits behind an interface or env var, so changing one does not rework the ar
 - **Layout drift.** Collectors will break periodically. Mitigations: validation at the boundary, `layout_changed` status, isolation per platform, fixtures.
 - **Slow learning.** See section 8.
 - **Prompt injection from scraped content.** See section 6.
+
+## 14. Implementation notes (added after the build)
+
+- Scrapling MCP tool names and argument shapes were read from `scrapling/core/ai/server.py` and checked live against the `pyd4vinci/scrapling` image: auth (401 without the token), `make_request`, and a full `browser_open`/`browser_fetch`/`close_session` cycle all work through `ScraplingMcpClient`.
+- Reddit anonymous access fails from the test machine. `RedditApiClient` rewrites `www.reddit.com` URLs to `oauth.reddit.com` with an app-only bearer token, so the collector, reader and enricher are unchanged.
+- The X, TikTok, Instagram and LinkedIn mappers are tested against hand-built fixtures in each platform's documented shape. They have not been run against live traffic. Run `capturedJson` on a real session and compare before trusting them.
+- Decision change: TypeScript is pinned to 6.0.x because `typescript-eslint` does not yet support 7.x.

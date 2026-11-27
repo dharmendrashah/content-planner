@@ -1,6 +1,6 @@
 import { type Clock, type OwnPostReader } from "@planner/application";
 import { type Platform, type Post, PostSchema } from "@planner/domain";
-import type { Scraper } from "../scrapling/types";
+import type { HttpGetter, Scraper } from "../scrapling/types";
 import { INSTAGRAM_API_PATTERN } from "./instagram/collector";
 import { findInstagramMedia, mapInstagramMedia } from "./instagram/mapper";
 import { LINKEDIN_API_PATTERN } from "./linkedin/collector";
@@ -32,6 +32,7 @@ export class PlatformPostReader implements OwnPostReader {
     private readonly scraper: Scraper,
     private readonly clock: Clock,
     private readonly stateFile: (platform: Platform) => string,
+    private readonly redditHttp: HttpGetter = scraper,
   ) {}
 
   async read(platform: Platform, url: string): Promise<Post | null> {
@@ -40,7 +41,7 @@ export class PlatformPostReader implements OwnPostReader {
   }
 
   private async readReddit(url: string): Promise<Post | null> {
-    const response = await this.scraper.httpGet(`${url.replace(/\/$/, "")}.json?limit=1`, {
+    const response = await this.redditHttp.httpGet(`${url.replace(/\/$/, "")}.json?limit=1`, {
       "user-agent": "planner/0.1 (personal research tool)",
     });
     if (response.status >= 400) return null;
