@@ -25,6 +25,15 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 MOD
 WORKDIR /app
 COPY --from=build-web /app/apps/web/.next/standalone ./
 COPY --from=build-web /app/apps/web/.next/static ./apps/web/.next/static
+# Next's standalone trace misses onnxruntime-node because @huggingface/transformers loads it dynamically.
+# Copy it in and recreate the symlink pnpm would have made, otherwise local embeddings fail in this image.
+RUN --mount=from=build-web,source=/app/node_modules/.pnpm,target=/pnpm-store \
+    set -e; \
+    cp -a /pnpm-store/onnxruntime-node@* /pnpm-store/onnxruntime-common@* /app/node_modules/.pnpm/; \
+    for dir in /app/node_modules/.pnpm/@huggingface+transformers@*/node_modules; do \
+      target=$(cd /app/node_modules/.pnpm && ls -d onnxruntime-node@* | head -n 1); \
+      ln -sfn "../../$target/node_modules/onnxruntime-node" "$dir/onnxruntime-node"; \
+    done
 RUN mkdir -p /models && chown -R node:node /models /app
 USER node
 EXPOSE 3000
