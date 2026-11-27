@@ -264,6 +264,34 @@ describe("task lifecycle and learning", () => {
   });
 });
 
+describe("read models for the UI", () => {
+  it("returns the latest run per platform, the stored analysis and recent outcomes", async () => {
+    const runs = new DrizzleCollectorRunRepository(database.db, { now: () => now });
+    const base = { itemCount: 1, invalidCount: 0, error: null } as const;
+    const at = (h: number) => new Date(now.getTime() - h * 3_600_000);
+    await runs.record({ ...base, platform: "reddit", status: "failed", startedAt: at(5), finishedAt: at(5) });
+    await runs.record({ ...base, platform: "reddit", status: "ok", startedAt: at(1), finishedAt: at(1) });
+    await runs.record({ ...base, platform: "x", status: "needs_login", startedAt: at(2), finishedAt: at(2) });
+    const latest = await runs.latest();
+    expect(Object.fromEntries(latest.map((r) => [r.platform, r.status]))).toEqual({ reddit: "ok", x: "needs_login" });
+
+    const posts = new DrizzlePostRepository(database.db);
+    const analyses = new DrizzleAnalysisRepository(database.db);
+    const tasksRepo = new DrizzleTaskRepository(database.db);
+    const learning = new DrizzleLearningRepository(database.db);
+    const src = await posts.upsert(post(), null);
+    expect(await analyses.find(src.id)).toBeNull();
+    await analyses.save({ postId: src.id, hookType: "contrarian", format: "text", topic: "shipping", scores: { nicheFit: 8 } });
+    expect(await analyses.find(src.id)).toMatchObject({ hookType: "contrarian", scores: { nicheFit: 8 } });
+
+    const brief = { hook: "h", structure: [{ beat: "b", note: "n" }], whatToChange: ["c"], caption: "c", suggestedPostTime: "t", metricToWatch: "m", inspiration: { url: "https://example.com/p1", authorHandle: "a" } };
+    const task = await tasksRepo.insert({ date: "2026-11-25", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
+    await tasksRepo.saveOutcome({ taskId: task.id, horizon: "24h", lift: 0.4 });
+    const recent = await learning.recentOutcomes(5);
+    expect(recent).toEqual([{ taskId: task.id, date: "2026-11-25", platform: "reddit", format: "discussion", horizon: "24h", lift: 0.4 }]);
+  });
+});
+
 describe("DrizzlePlaybookRepository versions", () => {
   it("creates new active versions, deactivating the old, and can re-activate one", async () => {
     const repo = new DrizzlePlaybookRepository(database.db);

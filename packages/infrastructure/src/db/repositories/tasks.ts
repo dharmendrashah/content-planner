@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   type ArmStats,
+  HORIZONS,
   type Horizon,
   type OutcomeRow,
   BriefSchema,
@@ -12,7 +13,8 @@ import {
   type TaskStatus,
   TaskStatusSchema,
 } from "@planner/domain";
-import type { LearningRepository, NewTask, Playbook, PlaybookRepository, TaskRepository } from "@planner/application";
+import type { LearningRepository, NewTask, Playbook, PlaybookRepository, RecentOutcome, TaskRepository } from "@planner/application";
+import { z } from "zod";
 import type { Database } from "../client";
 import { outcomes, playbooks, postAnalyses, tasks } from "../schema";
 
@@ -31,6 +33,7 @@ const toTask = (row: TaskRow): Task => ({
   skipReason: row.skipReason,
 });
 
+const HorizonSchema = z.enum(HORIZONS);
 const NEUTRAL_REWARD = 0.5;
 const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
 
@@ -140,6 +143,23 @@ export class DrizzleLearningRepository implements LearningRepository {
       format: r.format,
       hookType: r.hookType ?? "unknown",
       topic: r.topic ?? "unknown",
+      lift: r.lift,
+    }));
+  }
+
+  async recentOutcomes(limit: number): Promise<RecentOutcome[]> {
+    const rows = await this.db
+      .select({ taskId: tasks.id, date: tasks.date, platform: tasks.platform, format: tasks.format, horizon: outcomes.horizon, lift: outcomes.lift })
+      .from(outcomes)
+      .innerJoin(tasks, eq(tasks.id, outcomes.taskId))
+      .orderBy(desc(tasks.date), desc(outcomes.computedAt))
+      .limit(limit);
+    return rows.map((r) => ({
+      taskId: r.taskId,
+      date: r.date,
+      platform: PlatformSchema.parse(r.platform),
+      format: r.format,
+      horizon: HorizonSchema.parse(r.horizon),
       lift: r.lift,
     }));
   }

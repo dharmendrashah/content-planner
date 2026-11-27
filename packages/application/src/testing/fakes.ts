@@ -14,6 +14,7 @@ import type {
   LearningRepository,
   LlmClient,
   OwnPostReader,
+  RecentOutcome,
   TrackingJob,
   TrackingScheduler,
   NewTask,
@@ -85,6 +86,9 @@ export class InMemoryAnalyses implements AnalysisRepository {
     this.saved.push(analysis);
     return Promise.resolve();
   }
+  find(postId: string): Promise<PostAnalysis | null> {
+    return Promise.resolve(this.saved.find((a) => a.postId === postId) ?? null);
+  }
 }
 
 export class InMemoryNiche implements NicheRepository {
@@ -107,6 +111,9 @@ export class InMemoryRuns implements CollectorRunRepository {
   }
   healthyPlatforms(): Promise<Set<Platform>> {
     return Promise.resolve(new Set(this.healthy));
+  }
+  latest(): Promise<CollectorRun[]> {
+    return Promise.resolve(this.runs);
   }
 }
 
@@ -189,6 +196,9 @@ export class InMemoryLearning implements LearningRepository {
   constructor(private readonly rows: OutcomeRow[] = []) {}
   outcomeRows(): Promise<OutcomeRow[]> {
     return Promise.resolve(this.rows);
+  }
+  recentOutcomes(): Promise<RecentOutcome[]> {
+    return Promise.resolve([]);
   }
   markLearned(taskIds: readonly string[]): Promise<void> {
     this.learned.push(...taskIds);

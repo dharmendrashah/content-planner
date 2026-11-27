@@ -1,9 +1,11 @@
 import { desc } from "drizzle-orm";
 import { type Platform, PlatformSchema } from "@planner/domain";
-import type { Clock, CollectorRun, CollectorRunRepository } from "@planner/application";
+import { COLLECTOR_STATUSES, type Clock, type CollectorRun, type CollectorRunRepository } from "@planner/application";
+import { z } from "zod";
 import type { Database } from "../client";
 import { collectorRuns } from "../schema";
 
+const CollectorStatusSchema = z.enum(COLLECTOR_STATUSES);
 const MAX_AGE_MS = 36 * 3_600_000;
 
 export class DrizzleCollectorRunRepository implements CollectorRunRepository {
@@ -22,6 +24,22 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
       invalidCount: run.invalidCount,
       error: run.error,
     });
+  }
+
+  async latest(): Promise<CollectorRun[]> {
+    const rows = await this.db
+      .selectDistinctOn([collectorRuns.platform])
+      .from(collectorRuns)
+      .orderBy(collectorRuns.platform, desc(collectorRuns.finishedAt));
+    return rows.map((r) => ({
+      platform: PlatformSchema.parse(r.platform),
+      startedAt: r.startedAt,
+      finishedAt: r.finishedAt,
+      status: CollectorStatusSchema.parse(r.status),
+      itemCount: r.itemCount,
+      invalidCount: r.invalidCount,
+      error: r.error,
+    }));
   }
 
   async healthyPlatforms(): Promise<Set<Platform>> {

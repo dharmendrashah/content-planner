@@ -151,6 +151,15 @@ export class DrizzleSnapshotRepository implements SnapshotRepository {
 export class DrizzleAnalysisRepository implements AnalysisRepository {
   constructor(private readonly db: Database) {}
 
+  async find(postId: string): Promise<PostAnalysis | null> {
+    const [row] = await this.db.select().from(postAnalyses).where(eq(postAnalyses.postId, postId)).limit(1);
+    if (!row) return null;
+    const scores = Object.fromEntries(
+      Object.entries(row.scores as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number"),
+    );
+    return { postId: row.postId, hookType: row.hookType, format: row.format, topic: row.topic, scores };
+  }
+
   async save(analysis: PostAnalysis): Promise<void> {
     const values = {
       postId: analysis.postId,

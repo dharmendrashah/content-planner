@@ -46,6 +46,7 @@ export interface PostAnalysis {
 
 export interface AnalysisRepository {
   save(analysis: PostAnalysis): Promise<void>;
+  find(postId: string): Promise<PostAnalysis | null>;
 }
 
 export interface NicheRepository {
@@ -86,6 +87,7 @@ export interface CollectorRun {
 export interface CollectorRunRepository {
   record(run: CollectorRun): Promise<void>;
   healthyPlatforms(): Promise<Set<Platform>>;
+  latest(): Promise<CollectorRun[]>;
 }
 
 export interface NewTask {
@@ -110,8 +112,18 @@ export interface TaskRepository {
   saveOutcome(outcome: { taskId: string; horizon: Horizon; lift: number }): Promise<void>;
 }
 
+export interface RecentOutcome {
+  readonly taskId: string;
+  readonly date: string;
+  readonly platform: Platform;
+  readonly format: string;
+  readonly horizon: Horizon;
+  readonly lift: number;
+}
+
 export interface LearningRepository {
   outcomeRows(since: Date): Promise<OutcomeRow[]>;
+  recentOutcomes(limit: number): Promise<RecentOutcome[]>;
   markLearned(taskIds: readonly string[]): Promise<void>;
 }
 
