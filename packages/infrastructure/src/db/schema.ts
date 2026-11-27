@@ -84,6 +84,7 @@ export const postAnalyses = pgTable("post_analyses", {
   hookType: text("hook_type").notNull(),
   format: text("format").notNull(),
   topic: text("topic").notNull(),
+  mechanism: text("mechanism"),
   scores: jsonb("scores").notNull(),
   createdAt: createdAt(),
 });

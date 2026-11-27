@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "migrate": "tsx src/db/migrate-cli.ts",
     "live:coldbirds": "tsx src/live/coldbirds.ts",
-    "live:embeddings": "tsx src/live/embed-compare.ts"
+    "live:embeddings": "tsx src/live/embed-compare.ts",
+    "live:ranking": "tsx src/live/ranking-eval.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",

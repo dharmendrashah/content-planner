@@ -29,13 +29,25 @@ export const BriefSchema = z.object({
 });
 export type Brief = z.infer<typeof BriefSchema>;
 
+export const SampleSchema = z.object({ angle: z.string().min(1), text: z.string().min(1) });
+export type Sample = z.infer<typeof SampleSchema>;
+
+/** What a task stores: the brief plus optional ready-to-paste sample posts for text platforms. */
+export const StoredBriefSchema = BriefSchema.extend({ samples: z.array(SampleSchema).optional() });
+export type StoredBrief = z.infer<typeof StoredBriefSchema>;
+
+/** Platforms where the post is plain text the creator can paste as is. */
+export const TEXT_PLATFORMS = ["x", "reddit", "threads", "linkedin"] as const;
+export const needsSamples = (platform: string, format: string): boolean =>
+  platform === "linkedin" ? format === "text_post" : (TEXT_PLATFORMS as readonly string[]).includes(platform);
+
 export const TaskSchema = z.object({
   id: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   platform: PlatformSchema,
   format: PostFormatSchema,
   sourcePostId: z.string().min(1),
-  brief: BriefSchema,
+  brief: StoredBriefSchema,
   status: TaskStatusSchema,
   playbookId: z.string().nullable(),
   publishedPostId: z.string().nullable(),

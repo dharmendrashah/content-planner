@@ -11,7 +11,7 @@ const RULES: readonly { rule: string; pattern: RegExp }[] = [
   { rule: "corporate filler", pattern: /\b(game[- ]?changer|unlock(?:ing)? the power|leverage|seamless(?:ly)?|elevate your|delve|in today'?s (?:fast-paced )?(?:world|landscape)|take it to the next level|supercharge)\b/gi },
   { rule: "announced framework", pattern: /\bhere(?:'s| is| are) (?:a|the|my|our|one|two|three|four|five|\d+)\b[^.\n:]{0,40}\b(?:framework|playbook|checklist|steps?|process|system|breakdown|list)\b/gi },
   { rule: "emphasis crutch", pattern: /\b(full stop|period\.|make no mistake)\b/gi },
-  { rule: "engagement bait", pattern: /\b(comment ["'“]?[a-z]+["'”]? (?:below|and i'?ll)|like and share|tag a friend|drop a [a-z]+ below)\b/gi },
+  { rule: "engagement bait", pattern: /\b(?:comment ["'“]?[a-z]+["'”]? (?:below|and i(?:'ll| will| can)|to get|for (?:the|my|a))|like and share|tag a friend|drop a [a-z]+ below|(?:dm me|i(?:'ll| will) dm you))\b/gi },
 ];
 
 export const slopFindings = (text: string): SlopFinding[] => {

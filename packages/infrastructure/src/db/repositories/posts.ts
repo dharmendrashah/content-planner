@@ -157,7 +157,7 @@ export class DrizzleAnalysisRepository implements AnalysisRepository {
     const scores = Object.fromEntries(
       Object.entries(row.scores as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number"),
     );
-    return { postId: row.postId, hookType: row.hookType, format: row.format, topic: row.topic, scores };
+    return { postId: row.postId, hookType: row.hookType, format: row.format, topic: row.topic, ...(row.mechanism === null ? {} : { mechanism: row.mechanism }), scores };
   }
 
   async save(analysis: PostAnalysis): Promise<void> {
@@ -166,6 +166,7 @@ export class DrizzleAnalysisRepository implements AnalysisRepository {
       hookType: analysis.hookType,
       format: analysis.format,
       topic: analysis.topic,
+      mechanism: analysis.mechanism ?? null,
       scores: analysis.scores,
     };
     await this.db
@@ -173,7 +174,7 @@ export class DrizzleAnalysisRepository implements AnalysisRepository {
       .values(values)
       .onConflictDoUpdate({
         target: postAnalyses.postId,
-        set: { hookType: values.hookType, format: values.format, topic: values.topic, scores: values.scores },
+        set: { hookType: values.hookType, format: values.format, topic: values.topic, mechanism: values.mechanism, scores: values.scores },
       });
   }
 }

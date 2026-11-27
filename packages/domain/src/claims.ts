@@ -14,3 +14,17 @@ const sentences = (text: string): string[] =>
 /** Sentences that present a result, figure or experience as the writer's own. Placeholders in [brackets] do not count. */
 export const unsupportedClaims = (text: string): string[] =>
   sentences(withoutPlaceholders(text)).filter((s) => FIRST_PERSON.test(s) && RESULT_VERB.test(s) && FIGURE.test(s));
+
+const SALES_CTA = [
+  /\bbook (?:an? )?(?:free |quick |intro |discovery |strategy )*(?:call|demo|meeting)\b/i,
+  /\bapply to work with (?:us|me)\b/i,
+  /\bhave us (?:run|do|build|handle)\b/i,
+  /(?<!apply to )\bwork with (?:us|me|my team)\b/i,
+  /\b(?:done[- ]for[- ]you|dfy)\b/i,
+  /\bwe (?:book|build|run|handle) [^.\n]{0,40}\b(?:for you|for clients)\b/i,
+  /\b(?:join|get access to) (?:my|our) (?:community|cohort|course|masterclass|waitlist)\b/i,
+  /\bfree (?:audit|strategy call|consultation)\b/i,
+];
+
+/** How many distinct sales calls to action the text contains. A post that teaches and also sells still counts. */
+export const salesCtaCount = (text: string): number => SALES_CTA.filter((pattern) => pattern.test(text)).length;

@@ -1,8 +1,9 @@
 import { ArrowUpRight } from "lucide-react";
-import { PLATFORMS, PlatformSchema } from "@planner/domain";
+import { buildRecreationPrompt } from "@planner/application";
+import { PLATFORMS, PlatformSchema, needsSamples } from "@planner/domain";
 import { PlatformStrip } from "@/components/platform-strip";
 import { CopyButton } from "@/components/copy-button";
-import { BuildTaskForm, RecordLinkForm, SkipForm } from "@/components/task-actions";
+import { BuildTaskForm, RecordLinkForm, SkipForm, WriteSamplesForm } from "@/components/task-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { compactNumber, describeLift, formatLabel, longDate, PLATFORM_LABEL, withArticle } from "@/lib/format";
@@ -52,12 +53,16 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   if (!task) return null;
   const posted = todays.filter((t) => t.status !== "pending" && t.status !== "skipped" && t.status !== "expired").length;
 
-  const [source, analysis, outcomes, recent] = await Promise.all([
+  const [source, analysis, outcomes, recent, niche] = await Promise.all([
     repositories.posts.findById(task.sourcePostId),
     repositories.analyses.find(task.sourcePostId),
     repositories.learning.recentOutcomes(60),
     repositories.tasks.listRecent(40),
+    repositories.niche.getApproved(),
   ]);
+  const recreationPrompt =
+    source && niche ? buildRecreationPrompt({ niche, source, analysis, brief: task.brief, platform: task.platform, format: task.format, now: new Date() }) : null;
+  const wantsSamples = needsSamples(task.platform, task.format);
   const mine = outcomes.filter((o) => o.taskId === task.id);
   const platform = PLATFORM_LABEL[task.platform];
   const { brief } = task;
@@ -88,6 +93,36 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {analysis ? <Badge variant="secondary">{analysis.topic}</Badge> : null}
           </div>
         </header>
+
+        {wantsSamples ? (
+          <section className="reveal space-y-4" style={{ "--i": 1 } as React.CSSProperties}>
+            <h2 className="eyebrow">Ready to paste</h2>
+            {brief.samples && brief.samples.length > 0 ? (
+              <>
+                <ul className="space-y-4">
+                  {brief.samples.map((sample, i) => (
+                    <li key={`${i}-${sample.angle}`} className="bg-card space-y-3 rounded-md border p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="eyebrow">
+                          {i + 1} · {sample.angle}
+                        </span>
+                        <CopyButton value={sample.text} />
+                      </div>
+                      <p className="whitespace-pre-wrap leading-relaxed">{sample.text}</p>
+                      <p className="text-muted-foreground font-mono text-xs">{sample.text.length} characters</p>
+                    </li>
+                  ))}
+                </ul>
+                {task.status === "pending" ? <WriteSamplesForm taskId={task.id} label="Write a fresh set" /> : null}
+              </>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-muted-foreground text-sm">No sample posts for this task yet. Each is written from the brief, checked against the rules, then reviewed by a second model.</p>
+                {task.status === "pending" ? <WriteSamplesForm taskId={task.id} label="Write 4 to 5 sample posts" /> : null}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <section className="reveal space-y-4" style={{ "--i": 1 } as React.CSSProperties}>
           <h2 className="eyebrow">01 · Open with</h2>
@@ -151,6 +186,20 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             </div>
           </dl>
         </section>
+
+        {recreationPrompt ? (
+          <section className="reveal space-y-3" style={{ "--i": 6 } as React.CSSProperties}>
+            <div className="flex items-center justify-between">
+              <h2 className="eyebrow">Recreate it with your own AI</h2>
+              <CopyButton value={recreationPrompt} label="Copy prompt" />
+            </div>
+            <p className="text-muted-foreground text-sm">The original post in full, why it worked, your voice and the rules. Paste it into any chat model.</p>
+            <details className="bg-card rounded-md border">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Read the prompt</summary>
+              <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap border-t p-4 font-mono text-xs leading-relaxed">{recreationPrompt}</pre>
+            </details>
+          </section>
+        ) : null}
       </article>
 
       <aside className="space-y-8 lg:sticky lg:top-8 lg:self-start">

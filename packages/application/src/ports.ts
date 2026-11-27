@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import type {
   ArmStats,
-  Brief,
   Horizon,
   Metrics,
   NicheProfile,
@@ -9,6 +8,8 @@ import type {
   Platform,
   Post,
   PostFormat,
+  Sample,
+  StoredBrief,
   Task,
   TaskStatus,
 } from "@planner/domain";
@@ -41,6 +42,7 @@ export interface PostAnalysis {
   readonly hookType: string;
   readonly format: string;
   readonly topic: string;
+  readonly mechanism?: string;
   readonly scores: Readonly<Record<string, number>>;
 }
 
@@ -95,7 +97,7 @@ export interface NewTask {
   readonly platform: Platform;
   readonly format: PostFormat;
   readonly sourcePostId: string;
-  readonly brief: Brief;
+  readonly brief: StoredBrief;
   readonly playbookId: string | null;
 }
 
@@ -106,6 +108,7 @@ export interface TaskRepository {
   armStats(): Promise<ArmStats[]>;
   findById(id: string): Promise<Task | null>;
   listRecent(limit: number): Promise<Task[]>;
+  saveSamples(taskId: string, samples: readonly Sample[]): Promise<void>;
   markPosted(taskId: string, publishedPostId: string): Promise<void>;
   markSkipped(taskId: string, reason: string): Promise<void>;
   setStatus(taskId: string, status: TaskStatus): Promise<void>;

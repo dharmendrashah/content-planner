@@ -258,6 +258,25 @@ describe("task lifecycle and learning", () => {
     expect((await repo.listRecent(5)).map((t) => t.id)).toEqual([task.id]);
   });
 
+  it("stores sample posts with the brief without touching the rest of it, and keeps the mechanism with the analysis", async () => {
+    const posts = new DrizzlePostRepository(database.db);
+    const repo = new DrizzleTaskRepository(database.db);
+    const analyses = new DrizzleAnalysisRepository(database.db);
+    const src = await posts.upsert(post({ externalId: "sm1" }), null);
+    const task = await repo.insert({ date: "2026-11-24", platform: "x", format: "text_post", sourcePostId: src.id, brief, playbookId: null });
+    expect((await repo.findById(task.id))?.brief.samples).toBeUndefined();
+
+    await repo.saveSamples(task.id, [{ angle: "contrarian", text: "Post one." }, { angle: "checklist", text: "Post two." }]);
+    const reloaded = await repo.findById(task.id);
+    expect(reloaded?.brief.samples).toEqual([{ angle: "contrarian", text: "Post one." }, { angle: "checklist", text: "Post two." }]);
+    expect(reloaded?.brief.hook).toBe("h");
+    await repo.saveSamples(task.id, [{ angle: "new", text: "Only one." }]);
+    expect((await repo.findById(task.id))?.brief.samples).toEqual([{ angle: "new", text: "Only one." }]);
+
+    await analyses.save({ postId: src.id, hookType: "contrarian", format: "text", topic: "deliverability", mechanism: "Opens with a claim, then proves it.", scores: { relevance: 8 } });
+    expect(await analyses.find(src.id)).toMatchObject({ mechanism: "Opens with a claim, then proves it.", scores: { relevance: 8 } });
+  });
+
   it("records a skip reason", async () => {
     const posts = new DrizzlePostRepository(database.db);
     const repo = new DrizzleTaskRepository(database.db);

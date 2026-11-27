@@ -1,4 +1,4 @@
-import { cosine, type ArmStats, type Horizon, type Metrics, type NicheProfile, type OutcomeRow, type Platform, type Post, type Task, type TaskStatus } from "@planner/domain";
+import { cosine, type ArmStats, type Horizon, type Metrics, type NicheProfile, type OutcomeRow, type Platform, type Post, type Sample, type Task, type TaskStatus } from "@planner/domain";
 import type {
   AnalysisRepository,
   Clock,
@@ -154,6 +154,11 @@ export class InMemoryTasks implements TaskRepository {
     const index = this.tasks.findIndex((t) => t.id === id);
     const existing = this.tasks[index];
     if (existing) this.tasks[index] = { ...existing, ...patch };
+  }
+  saveSamples(taskId: string, samples: readonly Sample[]): Promise<void> {
+    const existing = this.tasks.find((t) => t.id === taskId);
+    if (existing) this.update(taskId, { brief: { ...existing.brief, samples: [...samples] } });
+    return Promise.resolve();
   }
   markPosted(taskId: string, publishedPostId: string): Promise<void> {
     this.update(taskId, { status: "posted", publishedPostId });

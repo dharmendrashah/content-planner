@@ -4,7 +4,8 @@ import {
   HORIZONS,
   type Horizon,
   type OutcomeRow,
-  BriefSchema,
+  StoredBriefSchema,
+  type Sample,
   PLATFORMS,
   PLATFORM_FORMATS,
   PlatformSchema,
@@ -26,7 +27,7 @@ const toTask = (row: TaskRow): Task => ({
   platform: PlatformSchema.parse(row.platform),
   format: PostFormatSchema.parse(row.format),
   sourcePostId: row.sourcePostId,
-  brief: BriefSchema.parse(row.brief),
+  brief: StoredBriefSchema.parse(row.brief),
   status: TaskStatusSchema.parse(row.status),
   playbookId: row.playbookId,
   publishedPostId: row.publishedPostId,
@@ -74,6 +75,13 @@ export class DrizzleTaskRepository implements TaskRepository {
   async listRecent(limit: number): Promise<Task[]> {
     const rows = await this.db.select().from(tasks).orderBy(desc(tasks.date)).limit(limit);
     return rows.map(toTask);
+  }
+
+  async saveSamples(taskId: string, samples: readonly Sample[]): Promise<void> {
+    await this.db
+      .update(tasks)
+      .set({ brief: sql`${tasks.brief} || ${JSON.stringify({ samples })}::jsonb` })
+      .where(eq(tasks.id, taskId));
   }
 
   async markPosted(taskId: string, publishedPostId: string): Promise<void> {

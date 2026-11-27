@@ -3,12 +3,14 @@ import {
   AgentTools,
   BuildDailyTask,
   CollectPosts,
-  DEFAULT_RANK_CONFIG,
   ExpandNiche,
   JudgedBriefReviewer,
   LlmJudge,
-  RankPosts,
-  RelevanceFilter,
+  GenerateSamples,
+  GradedRankPosts,
+  JudgedSampleReviewer,
+  PostGrader,
+  WriteSamples,
   RecordPostedLink,
   SkipTask,
   TrackPostMetrics,
@@ -86,14 +88,20 @@ export const createServices = (env: Env) => {
   const reader = mindcase ? new MindcasePostReader(mindcase) : new PlatformPostReader(scraper, clock, (platform) => state(platform), redditHttp);
   const scheduler = new LazyTrackingScheduler(() => startBossClient(env.DATABASE_URL));
 
-  const rankPosts = new RankPosts({
+  const rankPosts = new GradedRankPosts({
     posts,
     analyses,
     niche,
-    llm,
+    grader: new PostGrader(llm),
     clock,
-    relevance: new RelevanceFilter(llm),
-    config: { ...DEFAULT_RANK_CONFIG, similarityThreshold: embedder.duplicateThreshold },
+    config: { similarityThreshold: embedder.duplicateThreshold },
+  });
+  const generateSamples = new GenerateSamples({
+    tasks,
+    posts,
+    analyses,
+    niche,
+    writer: new WriteSamples({ llm, reviewer: new JudgedSampleReviewer(judge, () => niche.getApproved()) }),
   });
 
   return {
@@ -101,6 +109,7 @@ export const createServices = (env: Env) => {
     repositories: { posts, snapshots, analyses, niche, runs, tasks, playbooks, learning },
     collectPosts: new CollectPosts({ collectors, posts, snapshots, runs, niche, embedder, clock }),
     rankPosts,
+    generateSamples,
     buildDailyTask: new BuildDailyTask({
       tasks,
       runs,
@@ -113,6 +122,7 @@ export const createServices = (env: Env) => {
       clock,
       briefReviewer: new JudgedBriefReviewer(judge, () => niche.getApproved()),
       maxBriefAttempts: 3,
+      samples: generateSamples,
     }),
     expandNiche: new ExpandNiche(llm),
     recordPostedLink: new RecordPostedLink({ tasks, posts, snapshots, reader, embedder, scheduler, clock }),

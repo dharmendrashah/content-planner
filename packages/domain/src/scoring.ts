@@ -69,7 +69,7 @@ export interface RankedPost<P extends Post = Post> {
   readonly score: number;
 }
 
-const ratioFor = (post: Post, now: Date, config: ScoringConfig): number => {
+export const tractionRatio = (post: Post, now: Date, config: ScoringConfig = DEFAULT_SCORING): number => {
   const ageHours = (now.getTime() - post.postedAt.getTime()) / 3_600_000;
   const signal = ageAdjusted(engagementScore(post.metrics, config), ageHours, config);
   const baseline = Math.max((post.authorFollowers ?? 0) * config.followerBaselineRate, config.minBaseline);
@@ -92,11 +92,23 @@ export const rankStage1 = <P extends Post>(
 
   const ranked: RankedPost<P>[] = [];
   for (const group of byPlatform.values()) {
-    const ratios = group.map((p) => ratioFor(p, now, config));
+    const ratios = group.map((p) => tractionRatio(p, now, config));
     const z = zScores(ratios.map((r) => Math.log1p(r)));
     const scored = group.map((post, i) => ({ post, ratio: ratios[i] ?? 0, score: z[i] ?? 0 }));
     scored.sort((a, b) => b.score - a.score);
     ranked.push(...scored.slice(0, topPerPlatform));
   }
   return ranked;
+};
+
+/** Rank-based percentile in [0, 1] for each value. Ties share the average rank. A single value is 0.5. */
+export const percentiles = (values: readonly number[]): number[] => {
+  const n = values.length;
+  if (n === 0) return [];
+  if (n === 1) return [0.5];
+  return values.map((v) => {
+    const below = values.filter((x) => x < v).length;
+    const equal = values.filter((x) => x === v).length;
+    return (below + (equal - 1) / 2) / (n - 1);
+  });
 };

@@ -1,4 +1,4 @@
-import type { Brief, NicheProfile, Platform, PostFormat } from "@planner/domain";
+import type { Brief, NicheProfile, Platform, PostFormat, Sample } from "@planner/domain";
 import type { Candidate } from "../rank-posts";
 import type { StoredPost } from "../ports";
 import type { LlmJudge } from "./llm-judge";
@@ -101,4 +101,28 @@ export const judgeRelevanceFilter = (
       "The stated reasons for dropping are accurate and specific.",
     ],
     material: `Niche: ${niche.description}\nAudience: ${niche.audience}\n\nKEPT (${kept.length} total, sample):\n${kept.slice(0, 6).map((p) => excerpt(p, 260)).join("\n")}\n\nDROPPED (${dropped.length} total, sample):\n${dropped.slice(0, 8).map((d) => `${excerpt(d.post, 220)}\n  reason given: ${d.reason}`).join("\n")}`,
+  });
+
+export const judgeSamples = (
+  judge: LlmJudge,
+  input: { niche: NicheProfile; platform: Platform; source: StoredPost; samples: readonly Sample[] },
+): Promise<JudgeReport> =>
+  judge.evaluate({
+    step: "sample posts",
+    subject: input.platform,
+    criteria: [
+      "Each post is ready to paste: complete, in the platform's native shape and length, with nothing left to draft.",
+      "Each opening line would stop a scroll and is specific, with a number, a stake or a surprise.",
+      "The posts use clearly different angles and different openings. Five rewordings of one idea fail.",
+      "Each recreates the pattern that made the source work, with its own wording, story and example.",
+      "None states a result, customer or experience as the founder's own. The only facts about the founder are in the business description.",
+      "They are accurate, useful to a practitioner in this audience, and sound like a person wrote them. No AI-sounding phrasing, filler or engagement bait.",
+    ],
+    material: [
+      `Facts supplied about the founder (the only ones): ${input.niche.description}`,
+      `Audience: ${input.niche.audience}`,
+      `Voice: ${input.niche.voiceNotes}`,
+      `Source post that worked (@${input.source.authorHandle}, ${JSON.stringify(input.source.metrics)}):\n${input.source.text.slice(0, 900)}`,
+      `Sample posts under review:\n${input.samples.map((s, i) => `--- ${i + 1}. ${s.angle}\n${s.text}`).join("\n")}`,
+    ].join("\n\n"),
   });

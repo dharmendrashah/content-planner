@@ -88,6 +88,17 @@ export async function buildTaskAction(): Promise<ActionState> {
   }
 }
 
+export async function writeSamplesAction(_prev: ActionState, data: FormData): Promise<ActionState> {
+  try {
+    const result = await getServices().generateSamples.execute({ taskId: text(data, "taskId") });
+    revalidatePath("/");
+    if (result.samples.length === 0) return { error: "No draft passed the checks this time. Try again." };
+    return { notice: result.passed ? `${result.samples.length} posts ready.` : `${result.samples.length} posts ready. The reviewer still had notes on this set, so read them before posting.` };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
 export async function recordLinkAction(_prev: ActionState, data: FormData): Promise<ActionState> {
   try {
     await getServices().recordPostedLink.execute({ taskId: text(data, "taskId"), url: text(data, "url") });

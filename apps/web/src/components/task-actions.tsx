@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { type ActionState, buildTaskAction, recordLinkAction, skipTaskAction } from "@/app/actions";
+import { type ActionState, buildTaskAction, recordLinkAction, skipTaskAction, writeSamplesAction } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +56,19 @@ export function BuildTaskForm({ label = "Build today's tasks", compact = false }
     <form action={action} className="space-y-3">
       <Feedback state={state} />
       <SubmitButton size={compact ? "sm" : "lg"} variant={compact ? "outline" : "default"} pendingLabel="Writing briefs… a few minutes">
+        {label}
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function WriteSamplesForm({ taskId, label }: { taskId: string; label: string }) {
+  const [state, action] = useActionState<ActionState, FormData>(writeSamplesAction, {});
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="taskId" value={taskId} />
+      <Feedback state={state} />
+      <SubmitButton size="sm" variant="outline" pendingLabel="Writing and reviewing… about a minute">
         {label}
       </SubmitButton>
     </form>

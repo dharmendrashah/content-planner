@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NicheProfileSchema, PLATFORM_FORMATS, PLATFORMS, PostSchema } from "./index";
+import { NicheProfileSchema, PLATFORM_FORMATS, PLATFORMS, PostSchema, StoredBriefSchema, needsSamples } from "./index";
 
 const validPost = {
   platform: "reddit",
@@ -56,5 +56,25 @@ describe("platform formats", () => {
     for (const platform of PLATFORMS) {
       expect(PLATFORM_FORMATS[platform].length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("samples", () => {
+  const brief = {
+    hook: "h", structure: [{ beat: "b", note: "n" }], whatToChange: ["c"], caption: "cap", suggestedPostTime: "t", metricToWatch: "m",
+    inspiration: { url: "https://example.com/p", authorHandle: "a" },
+  };
+  it("stores samples with the brief and still accepts old briefs without them", () => {
+    expect(StoredBriefSchema.parse(brief).samples).toBeUndefined();
+    expect(StoredBriefSchema.parse({ ...brief, samples: [{ angle: "contrarian", text: "A post." }] }).samples).toHaveLength(1);
+  });
+  it("needs samples on text platforms, and on LinkedIn only for text posts", () => {
+    expect(needsSamples("x", "thread")).toBe(true);
+    expect(needsSamples("reddit", "discussion")).toBe(true);
+    expect(needsSamples("threads", "text_post")).toBe(true);
+    expect(needsSamples("linkedin", "text_post")).toBe(true);
+    expect(needsSamples("linkedin", "carousel")).toBe(false);
+    expect(needsSamples("instagram", "image_post")).toBe(false);
+    expect(needsSamples("tiktok", "short_video")).toBe(false);
   });
 });

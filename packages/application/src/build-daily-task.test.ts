@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BuildDailyTask, type Ranker } from "./build-daily-task";
 import { NoApprovedNicheError } from "./collect-posts";
 import { BriefTooCloseError } from "./errors";
+import type { SampleMaker } from "./generate-samples";
 import type { GenerateObjectOptions, LlmClient, StoredPost } from "./ports";
 import type { Candidate } from "./rank-posts";
 import {
@@ -75,6 +76,7 @@ const build = (opts: {
   stats?: ArmStats[];
   tasks?: InMemoryTasks;
   niche?: InMemoryNiche;
+  samples?: SampleMaker;
 }) => {
   const tasks = opts.tasks ?? new InMemoryTasks(opts.stats ?? []);
   const ranker = rankerFor(opts.candidates);
@@ -94,6 +96,7 @@ const build = (opts: {
       rng: createRng(1),
       clock,
       explorationFloor: 0,
+      ...(opts.samples ? { samples: opts.samples } : {}),
     }),
   };
 };
@@ -216,6 +219,24 @@ describe("BuildDailyTask", () => {
     });
     const result = await useCase.execute();
     expect(result.tasks[0]?.playbookId).toBeNull();
+  });
+});
+
+describe("sample posts", () => {
+  const samples = (platform: Platform) => ({ execute: () => Promise.resolve({ samples: [{ angle: "a", text: `post for ${platform}` }], passed: true }) });
+
+  it("attaches samples to text-platform tasks only", async () => {
+    const { useCase } = build({ healthy: ["x", "tiktok"], candidates: { x: [source("x1", "x")], tiktok: [source("t1", "tiktok")] }, samples: samples("x") });
+    const result = await useCase.execute();
+    expect(result.tasks.find((t) => t.platform === "x")?.brief.samples).toHaveLength(1);
+    expect(result.tasks.find((t) => t.platform === "tiktok")?.brief.samples).toBeUndefined();
+  });
+
+  it("keeps the task when writing samples fails", async () => {
+    const { useCase } = build({ healthy: ["x"], candidates: { x: [source("x1", "x")] }, samples: { execute: () => Promise.reject(new Error("model down")) } });
+    const result = await useCase.execute();
+    expect(result.tasks).toHaveLength(1);
+    expect(result.tasks[0]?.brief.samples).toBeUndefined();
   });
 });
 

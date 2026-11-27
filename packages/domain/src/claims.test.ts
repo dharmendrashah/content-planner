@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unsupportedClaims } from "./index";
+import { salesCtaCount, unsupportedClaims } from "./index";
 
 describe("unsupportedClaims", () => {
   it.each([
@@ -27,5 +27,22 @@ describe("unsupportedClaims", () => {
   it("returns each offending sentence from a longer text", () => {
     const text = "Domain burn is common.\nWe rebuilt 8 domains in 3 weeks. Cap sends at 30 per inbox. I saw replies double.";
     expect(unsupportedClaims(text)).toEqual(["We rebuilt 8 domains in 3 weeks."]);
+  });
+});
+
+describe("salesCtaCount", () => {
+  it.each([
+    ["The NEW Rules of Cold Email Book an Intro Call With Us", 1],
+    ["Alex Hormozi's advice on cold outreach. Have us run this play. Apply to work with us.", 2],
+    ["Free audit of your outbound. Done-for-you appointment setting.", 2],
+  ])("counts calls to action in %s", (text, count) => {
+    expect(salesCtaCount(text)).toBe(count);
+  });
+  it.each([
+    "Cap each inbox at 30 emails a day and warm new domains for 14 days.",
+    "I booked a call with a client and asked about their reply rate.",
+    "Our agency template for subject lines under four words.",
+  ])("leaves teaching content alone: %s", (text) => {
+    expect(salesCtaCount(text)).toBe(0);
   });
 });

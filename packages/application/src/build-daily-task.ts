@@ -8,6 +8,7 @@ import {
   type Task,
   type ArmStats,
   chooseArm,
+  needsSamples,
 } from "@planner/domain";
 import { NoApprovedNicheError } from "./collect-posts";
 import type {
@@ -22,6 +23,7 @@ import type {
   StoredPost,
   TaskRepository,
 } from "./ports";
+import type { SampleMaker } from "./generate-samples";
 import type { Candidate } from "./rank-posts";
 import { type BriefReviewer, WriteBrief } from "./write-brief";
 
@@ -44,6 +46,7 @@ export interface BuildDailyTaskDeps {
   readonly briefReviewer?: BriefReviewer;
   readonly explorationFloor?: number;
   readonly concurrency?: number;
+  readonly samples?: SampleMaker;
 }
 
 export class NoHealthyPlatformError extends Error {
@@ -150,7 +153,7 @@ export class BuildDailyTask {
         format,
         playbook: shared.playbook?.content ?? "",
       });
-      return await this.deps.tasks.insert({
+      const task = await this.deps.tasks.insert({
         date: shared.date,
         platform,
         format,
@@ -158,8 +161,20 @@ export class BuildDailyTask {
         brief,
         playbookId: shared.playbook?.id ?? null,
       });
+      return await this.withSamples(task);
     } catch (error) {
       return { platform, reason: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** Sample posts are a bonus. If writing them fails the task stands, and the page offers to try again. */
+  private async withSamples(task: Task): Promise<Task> {
+    if (!this.deps.samples || !needsSamples(task.platform, task.format)) return task;
+    try {
+      const { samples } = await this.deps.samples.execute({ taskId: task.id });
+      return samples.length > 0 ? { ...task, brief: { ...task.brief, samples: [...samples] } } : task;
+    } catch {
+      return task;
     }
   }
 

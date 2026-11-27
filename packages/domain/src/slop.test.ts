@@ -28,6 +28,12 @@ describe("slopFindings", () => {
   it("flags engagement bait", () => {
     expect(rules("Comment 'SEND' below and I'll DM you the template.")).toContain("engagement bait");
   });
+  it("flags comment-gated and DM-gated offers in either wording", () => {
+    expect(rules("Comment SEND and I will DM you the template.")).toContain("engagement bait");
+    expect(rules("Comment 'GUIDE' to get the full playbook.")).toContain("engagement bait");
+    expect(rules("DM me and I'll share the sequence.")).toContain("engagement bait");
+    expect(rules("Tell me in the comments which step you would change.")).toEqual([]);
+  });
   it("returns each occurrence", () => {
     expect(slopFindings("a \u2014 b \u2014 c")).toHaveLength(2);
   });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "./index";
 import {
+  percentiles,
+  tractionRatio,
   looksLikeCommentBait,
   ageAdjusted,
   engagementScore,
@@ -127,5 +129,24 @@ describe("rankStage1", () => {
     const old = post({ id: "old", postedAt: new Date("2026-11-20T06:00:00Z"), metrics: { likes: 300 } });
     const [first] = rankStage1([old, fresh], now, 2);
     expect(first?.post.id).toBe("fresh");
+  });
+});
+
+describe("percentiles", () => {
+  it("ranks values from 0 to 1, with ties sharing a rank", () => {
+    expect(percentiles([10, 30, 20])).toEqual([0, 1, 0.5]);
+    expect(percentiles([5, 5, 9])).toEqual([0.25, 0.25, 1]);
+  });
+  it("handles one value and none", () => {
+    expect(percentiles([42])).toEqual([0.5]);
+    expect(percentiles([])).toEqual([]);
+  });
+});
+
+describe("tractionRatio", () => {
+  it("is higher for the same engagement on a smaller account", () => {
+    const small = post({ id: "s", authorFollowers: 300, metrics: { likes: 200 } });
+    const big = post({ id: "b", authorFollowers: 300_000, metrics: { likes: 200 } });
+    expect(tractionRatio(small, now)).toBeGreaterThan(tractionRatio(big, now));
   });
 });

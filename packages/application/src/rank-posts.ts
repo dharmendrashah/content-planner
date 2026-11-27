@@ -3,6 +3,7 @@ import { type NicheProfile, type Platform, isTooSimilar, rankStage1 } from "@pla
 import type { AnalysisRepository, Clock, LlmClient, NicheRepository, PostRepository, StoredPost } from "./ports";
 import { NoApprovedNicheError } from "./collect-posts";
 import { RANK_SYSTEM, rankPrompt } from "./prompts";
+import type { PostGrade } from "./post-grader";
 import type { FilterOutcome, RelevanceFilter } from "./relevance-filter";
 
 export interface RankConfig {
@@ -42,6 +43,7 @@ const StageTwoSchema = z.object({
 export interface Candidate {
   readonly post: StoredPost;
   readonly score: number;
+  readonly grade?: PostGrade;
 }
 
 export interface RankDeps {

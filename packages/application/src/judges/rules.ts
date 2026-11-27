@@ -1,5 +1,6 @@
 import {
   type Brief,
+  type Sample,
   type Platform,
   type PostFormat,
   longestSharedWordRun,
@@ -81,4 +82,82 @@ export const checkBrief = (input: BriefCheckInput) => {
     { name: "video has script and shots", pass: !needsScript || (!!brief.script && (brief.shotList?.length ?? 0) >= 2), detail: needsScript ? "script and 2+ shots required" : "not a video" },
   ];
   return { report: rulesReport("brief rules", platform, checks), shared, slop };
+};
+
+export interface SampleSpec {
+  readonly count: number;
+  readonly min: number;
+  readonly max: number;
+}
+
+export type SamplePlatform = "x" | "threads" | "reddit" | "linkedin";
+
+export const SAMPLE_SPECS: Readonly<Record<SamplePlatform, SampleSpec>> = {
+  x: { count: 5, min: 40, max: 280 },
+  threads: { count: 5, min: 60, max: 500 },
+  linkedin: { count: 4, min: 400, max: 3000 },
+  reddit: { count: 4, min: 200, max: 3000 },
+};
+
+const REDDIT_TITLE_MAX = 300;
+const LINK = /https?:\/\/\S+/i;
+
+export interface SampleCheckInput {
+  readonly platform: SamplePlatform;
+  readonly samples: readonly Sample[];
+  readonly sourceText: string;
+  readonly maxSharedWords: number;
+  /** Samples already accepted. New ones are also checked against these for repeats. */
+  readonly existing?: readonly Sample[];
+}
+
+export interface SampleCheckResult {
+  readonly clean: Sample[];
+  readonly report: ReturnType<typeof rulesReport>;
+}
+
+const problemsFor = (sample: Sample, spec: SampleSpec, platform: SamplePlatform, sourceText: string, maxShared: number): string[] => {
+  const text = sample.text.trim();
+  const found: string[] = [];
+  if (text.length > spec.max) found.push(`${text.length} characters, limit ${spec.max}`);
+  if (text.length < spec.min) found.push(`${text.length} characters, too short, need at least ${spec.min}`);
+  for (const f of slopFindings(text)) found.push(`AI tell (${f.rule}): "${f.match}"`);
+  if (LINK.test(text)) found.push("contains a link");
+  const hashtags = (text.match(/(^|\s)#\w+/g) ?? []).length;
+  if (hashtags > 3) found.push(`${hashtags} hashtags, limit 3`);
+  for (const claim of unsupportedClaims(text)) found.push(`states a result as the founder's own (invented): "${claim.slice(0, 80)}"`);
+  const placeholders = (text.match(/\[[^\]]*\]/g) ?? []).length;
+  if (placeholders > 1) found.push(`${placeholders} placeholders, limit 1`);
+  const shared = longestSharedWordRun(text, sourceText);
+  if (shared >= maxShared) found.push(`copies ${shared} words in a row from the original`);
+  if (platform === "reddit") {
+    const [title = "", ...rest] = text.split(/\r?\n/);
+    if (title.trim().length > REDDIT_TITLE_MAX) found.push(`title is ${title.trim().length} characters, limit ${REDDIT_TITLE_MAX}`);
+    if (rest.join("\n").trim().length < 100) found.push("needs a title line, then a body of at least 100 characters");
+  }
+  return found;
+};
+
+/** Returns only the samples that pass every rule, plus a report naming what failed and why. */
+export const checkSamples = (input: SampleCheckInput): SampleCheckResult => {
+  const spec = SAMPLE_SPECS[input.platform];
+  const accepted: Sample[] = [...(input.existing ?? [])];
+  const clean: Sample[] = [];
+  const checks: RuleCheck[] = [];
+
+  input.samples.forEach((sample, i) => {
+    const label = `sample ${i + 1} (${sample.angle})`;
+    const problems = problemsFor(sample, spec, input.platform, input.sourceText, input.maxSharedWords);
+    if (accepted.some((a) => a.angle.trim().toLowerCase() === sample.angle.trim().toLowerCase())) problems.push("angle is already used by another sample");
+    const twin = accepted.find((a) => longestSharedWordRun(a.text, sample.text) >= input.maxSharedWords);
+    if (twin) problems.push(`repeats the wording of the "${twin.angle}" sample`);
+    if (problems.length === 0) {
+      accepted.push(sample);
+      clean.push(sample);
+    }
+    for (const detail of problems) checks.push({ name: label, pass: false, detail });
+  });
+
+  if (checks.length === 0) checks.push({ name: "samples", pass: true, detail: `${clean.length} clean` });
+  return { clean, report: rulesReport("samples rules", input.platform, checks) };
 };
