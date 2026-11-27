@@ -21,7 +21,8 @@ const EnvSchema = z
 export type Env = z.infer<typeof EnvSchema>;
 
 export const parseEnv = (raw: Record<string, string | undefined>): Env => {
-  const result = EnvSchema.safeParse(raw);
+  const present = Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== undefined && value !== ""));
+  const result = EnvSchema.safeParse(present);
   if (result.success) return result.data;
   const lines = result.error.issues.map((issue) => `  ${issue.path.join(".") || "env"}: ${issue.message}`);
   throw new Error(`Invalid environment:\n${lines.join("\n")}`);

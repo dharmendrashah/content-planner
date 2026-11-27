@@ -6,7 +6,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "migrate": "tsx src/db/migrate-cli.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",
@@ -20,13 +21,13 @@
     "pg-boss": "^12.40.0",
     "pgvector": "^0.3.1",
     "pino": "^10.4.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
-    "testcontainers": "^12.2.2",
-    "tsx": "^4.23.15"
+    "testcontainers": "^12.2.2"
   }
 }

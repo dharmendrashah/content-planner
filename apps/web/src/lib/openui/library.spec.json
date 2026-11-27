@@ -1,0 +1,318 @@
+{
+  "root": "Stack",
+  "components": {
+    "Stack": {
+      "signature": "Stack(children: (Panel | TextContent | Tag | Metric | DataTable | BarChart | PostCard)[])",
+      "description": "Vertical layout that holds panels and other blocks. Always the root."
+    },
+    "Panel": {
+      "signature": "Panel(children: (TextContent | Tag | Metric | DataTable | BarChart | PostCard)[], title?: string)",
+      "description": "A titled card that groups related content. Use it for each section of an answer."
+    },
+    "TextContent": {
+      "signature": "TextContent(text: string, size?: \"small\" | \"default\" | \"large\")",
+      "description": "A paragraph of plain text. Size is small, default or large."
+    },
+    "Tag": {
+      "signature": "Tag(text: string)",
+      "description": "A short label such as a platform, hook type or status."
+    },
+    "Metric": {
+      "signature": "Metric(label: string, value: string, note?: string)",
+      "description": "One headline number with a label and an optional note."
+    },
+    "DataTable": {
+      "signature": "DataTable(columns: string[], rows: string[][])",
+      "description": "A table. columns is the header row. rows is a list of rows, each a list of strings in column order."
+    },
+    "BarChart": {
+      "signature": "BarChart(labels: string[], values: number[], unit?: string)",
+      "description": "Horizontal bars comparing values. labels and values line up by index. unit is an optional suffix such as x or %."
+    },
+    "PostCard": {
+      "signature": "PostCard(platform: string, author: string, text: string, engagement: number, url: string)",
+      "description": "A collected social post: platform, author, a short text excerpt, an engagement score and the link."
+    }
+  },
+  "componentGroups": [
+    {
+      "name": "Layout",
+      "components": [
+        "Stack",
+        "Panel"
+      ],
+      "notes": [
+        "- Start with Stack. Put each topic in its own Panel."
+      ]
+    },
+    {
+      "name": "Content",
+      "components": [
+        "TextContent",
+        "Tag",
+        "Metric",
+        "DataTable",
+        "BarChart",
+        "PostCard"
+      ],
+      "notes": [
+        "- Use PostCard for any post you cite. Copy its url exactly from tool results.",
+        "- Use BarChart to compare a few numbers, DataTable for lists with several columns."
+      ]
+    }
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Stack": {
+        "$ref": "#/$defs/Stack"
+      },
+      "Panel": {
+        "$ref": "#/$defs/Panel"
+      },
+      "TextContent": {
+        "$ref": "#/$defs/TextContent"
+      },
+      "Tag": {
+        "$ref": "#/$defs/Tag"
+      },
+      "Metric": {
+        "$ref": "#/$defs/Metric"
+      },
+      "DataTable": {
+        "$ref": "#/$defs/DataTable"
+      },
+      "BarChart": {
+        "$ref": "#/$defs/BarChart"
+      },
+      "PostCard": {
+        "$ref": "#/$defs/PostCard"
+      }
+    },
+    "required": [
+      "Stack",
+      "Panel",
+      "TextContent",
+      "Tag",
+      "Metric",
+      "DataTable",
+      "BarChart",
+      "PostCard"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Stack": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Panel"
+                },
+                {
+                  "$ref": "#/$defs/TextContent"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/PostCard"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Vertical layout that holds panels and other blocks. Always the root."
+      },
+      "Panel": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TextContent"
+                },
+                {
+                  "$ref": "#/$defs/Tag"
+                },
+                {
+                  "$ref": "#/$defs/Metric"
+                },
+                {
+                  "$ref": "#/$defs/DataTable"
+                },
+                {
+                  "$ref": "#/$defs/BarChart"
+                },
+                {
+                  "$ref": "#/$defs/PostCard"
+                }
+              ]
+            }
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "A titled card that groups related content. Use it for each section of an answer."
+      },
+      "TextContent": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "small",
+              "default",
+              "large"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A paragraph of plain text. Size is small, default or large."
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A short label such as a platform, hook type or status."
+      },
+      "Metric": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "One headline number with a label and an optional note."
+      },
+      "DataTable": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "A table. columns is the header row. rows is a list of rows, each a list of strings in column order."
+      },
+      "BarChart": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "labels",
+          "values"
+        ],
+        "additionalProperties": false,
+        "description": "Horizontal bars comparing values. labels and values line up by index. unit is an optional suffix such as x or %."
+      },
+      "PostCard": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "engagement": {
+            "type": "number"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "author",
+          "text",
+          "engagement",
+          "url"
+        ],
+        "additionalProperties": false,
+        "description": "A collected social post: platform, author, a short text excerpt, an engagement score and the link."
+      }
+    }
+  }
+}

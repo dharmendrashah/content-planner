@@ -8,7 +8,9 @@ export type FeatureExtractor = (
 export type ExtractorLoader = () => Promise<FeatureExtractor>;
 
 const defaultLoader: ExtractorLoader = async () => {
-  const { pipeline } = await import("@huggingface/transformers");
+  const { env, pipeline } = await import("@huggingface/transformers");
+  const cacheDir = process.env["MODEL_CACHE_DIR"];
+  if (cacheDir) env.cacheDir = cacheDir;
   const extractor = await pipeline("feature-extraction", "Xenova/bge-small-en-v1.5");
   return (texts, options) => extractor(texts, options);
 };

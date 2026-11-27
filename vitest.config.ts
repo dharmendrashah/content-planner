@@ -14,6 +14,7 @@ export default defineConfig({
           hookTimeout: 120_000,
         },
       },
+      { test: { name: "web", root: "apps/web", include: ["src/**/*.test.ts"] } },
       { test: { name: "worker", root: "apps/worker", include: ["src/**/*.test.ts"] } },
     ],
   },

@@ -1,0 +1,107 @@
+name: daybook
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://planner:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/planner
+  SCRAPLING_MCP_URL: http://scrapling-mcp:8000/mcp
+  SCRAPLING_MCP_AUTH_TOKEN: ${SCRAPLING_MCP_AUTH_TOKEN:?set SCRAPLING_MCP_AUTH_TOKEN}
+  SCRAPLING_STATE_DIR: /app/state
+  GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:?set GOOGLE_GENERATIVE_AI_API_KEY}
+  LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash}
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  SCHEDULE_TZ: ${SCHEDULE_TZ:-UTC}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: planner
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planner -d planner"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: { context: .., dockerfile: docker/Dockerfile.app, target: worker }
+    command: ["pnpm", "--filter", "@planner/infrastructure", "migrate"]
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  web:
+    build: { context: .., dockerfile: docker/Dockerfile.app, target: web }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    volumes:
+      - model-cache:/models
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    build: { context: .., dockerfile: docker/Dockerfile.app, target: worker }
+    restart: unless-stopped
+    environment: *app-env
+    volumes:
+      - model-cache:/models
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      scrapling-mcp: { condition: service_started }
+
+  scrapling-mcp:
+    image: pyd4vinci/scrapling:latest
+    restart: unless-stopped
+    command: ["mcp", "--http", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      SCRAPLING_MCP_AUTH_TOKEN: ${SCRAPLING_MCP_AUTH_TOKEN:?set SCRAPLING_MCP_AUTH_TOKEN}
+    volumes:
+      - scrapling-state:/app/state
+    shm_size: 1gb
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - web
+
+  backup:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          pg_dump -h postgres -U planner planner | gzip > /backups/planner-$$(date +%F).sql.gz
+          find /backups -name 'planner-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes:
+  pgdata:
+  model-cache:
+  scrapling-state:
+  caddy-data:

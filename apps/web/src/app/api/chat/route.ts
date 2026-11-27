@@ -1,0 +1,66 @@
+import { google } from "@ai-sdk/google";
+import { createTextStreamResponse, stepCountIs, streamText, tool, toTextStream, type ModelMessage } from "ai";
+import { PlatformSchema } from "@planner/domain";
+import { z } from "zod";
+import { generateSystemPrompt } from "@openuidev/lang-core";
+import librarySpec from "@/lib/openui/library.spec.json";
+import { getServices } from "@/lib/services";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+const BodySchema = z.object({
+  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20_000) })).min(1).max(40),
+});
+
+const SYSTEM = generateSystemPrompt({
+  library: librarySpec,
+  promptOptions: {
+    preamble:
+      "You are the analyst inside Daybook, a tool that tells one creator which social post to recreate each day. Answer by writing OpenUI Lang only.",
+    additionalRules: [
+      "Use the tools to get facts. Never invent posts, authors, links or numbers.",
+      "If a tool returns nothing, say what is missing and what would fill it, in a TextContent.",
+      "Keep answers short. Plain sentences. No filler.",
+    ],
+  },
+});
+
+export async function POST(request: Request): Promise<Response> {
+  const parsed = BodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Send { messages: [{ role, content }] }." }, { status: 400 });
+
+  const { agentTools } = getServices();
+
+  const result = streamText({
+    model: google(process.env["LLM_MODEL"] ?? "gemini-3.5-flash"),
+    instructions: SYSTEM,
+    messages: parsed.data.messages satisfies ModelMessage[],
+    abortSignal: request.signal,
+    stopWhen: stepCountIs(6),
+    tools: {
+      findSimilarPosts: tool({
+        description: "Find collected posts whose text is closest in meaning to the given text.",
+        inputSchema: z.object({ text: z.string().min(3), platform: PlatformSchema.optional(), limit: z.number().int().min(1).max(10).optional() }),
+        execute: (input) => agentTools.findSimilarPosts({ text: input.text, ...(input.platform ? { platform: input.platform } : {}), ...(input.limit ? { limit: input.limit } : {}) }),
+      }),
+      getTrending: tool({
+        description: "List the posts doing best this week on one platform, ranked.",
+        inputSchema: z.object({ platform: PlatformSchema, limit: z.number().int().min(1).max(10).optional() }),
+        execute: (input) => agentTools.getTrending({ platform: input.platform, ...(input.limit ? { limit: input.limit } : {}) }),
+      }),
+      getOutcomes: tool({
+        description: "How the creator's own posts performed. lift is a log ratio against their median; exp(lift) is the multiple.",
+        inputSchema: z.object({ sinceDays: z.number().int().min(1).max(365).optional() }),
+        execute: (input) => agentTools.getOutcomes({ ...(input.sinceDays ? { sinceDays: input.sinceDays } : {}) }),
+      }),
+      getPlaybook: tool({
+        description: "The current playbook of rules learned from the creator's results.",
+        inputSchema: z.object({}),
+        execute: () => agentTools.getPlaybook(),
+      }),
+    },
+  });
+
+  return createTextStreamResponse({ stream: toTextStream({ stream: result.stream }) });
+}

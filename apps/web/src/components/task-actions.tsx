@@ -1,0 +1,63 @@
+"use client";
+
+import { useActionState } from "react";
+import { type ActionState, buildTaskAction, recordLinkAction, skipTaskAction } from "@/app/actions";
+import { SubmitButton } from "@/components/submit-button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+const Feedback = ({ state }: { state: ActionState }) =>
+  state.error ? (
+    <p role="alert" className="text-destructive text-sm">
+      {state.error}
+    </p>
+  ) : state.notice ? (
+    <p role="status" className="text-ok text-sm">
+      {state.notice}
+    </p>
+  ) : null;
+
+export function RecordLinkForm({ taskId, platformLabel }: { taskId: string; platformLabel: string }) {
+  const [state, action] = useActionState<ActionState, FormData>(recordLinkAction, {});
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="taskId" value={taskId} />
+      <div className="space-y-2">
+        <Label htmlFor="url">Link to your {platformLabel} post</Label>
+        <Input id="url" name="url" type="url" placeholder="https://" required />
+      </div>
+      <Feedback state={state} />
+      <SubmitButton pendingLabel="Reading the post…">Track it</SubmitButton>
+    </form>
+  );
+}
+
+export function SkipForm({ taskId }: { taskId: string }) {
+  const [state, action] = useActionState<ActionState, FormData>(skipTaskAction, {});
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="taskId" value={taskId} />
+      <div className="space-y-2">
+        <Label htmlFor="reason">Why skip it?</Label>
+        <Textarea id="reason" name="reason" rows={2} placeholder="Off-brand, no time, already covered…" />
+      </div>
+      <Feedback state={state} />
+      <SubmitButton variant="outline" pendingLabel="Skipping…">
+        Skip today
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function BuildTaskForm() {
+  const [state, action] = useActionState<ActionState>(buildTaskAction, {});
+  return (
+    <form action={action} className="space-y-3">
+      <Feedback state={state} />
+      <SubmitButton size="lg" pendingLabel="Reading the niche… this takes a minute">
+        Build today's task
+      </SubmitButton>
+    </form>
+  );
+}

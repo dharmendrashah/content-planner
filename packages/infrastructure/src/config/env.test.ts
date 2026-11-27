@@ -24,6 +24,17 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...base, EMBEDDING_PROVIDER: "openai", OPENAI_API_KEY: "sk" }).OPENAI_API_KEY).toBe("sk");
   });
 
+  it("treats empty strings as unset, as docker compose passes them", () => {
+    const env = parseEnv({ ...base, OPENAI_API_KEY: "", EMBEDDING_PROVIDER: "", LLM_MODEL: "" });
+    expect(env.OPENAI_API_KEY).toBeUndefined();
+    expect(env.EMBEDDING_PROVIDER).toBe("local");
+    expect(env.LLM_MODEL).toBe("gemini-3.5-flash");
+  });
+
+  it("still requires the OpenAI key when it is blank and openai is chosen", () => {
+    expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "openai", OPENAI_API_KEY: "" })).toThrow(/OPENAI_API_KEY/);
+  });
+
   it("rejects an unknown embedding provider", () => {
     expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "cohere" })).toThrow(/EMBEDDING_PROVIDER/);
   });

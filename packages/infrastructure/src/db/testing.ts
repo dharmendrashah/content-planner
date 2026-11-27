@@ -1,5 +1,6 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { connect, runMigrations, type DbHandle } from "./client";
+import { connect, type DbHandle } from "./client";
+import { runMigrations } from "./migrate";
 
 export interface TestDatabase extends DbHandle {
   readonly container: StartedPostgreSqlContainer;

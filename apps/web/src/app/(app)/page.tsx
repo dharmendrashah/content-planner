@@ -1,0 +1,215 @@
+import { ArrowUpRight } from "lucide-react";
+import { CopyButton } from "@/components/copy-button";
+import { BuildTaskForm, RecordLinkForm, SkipForm } from "@/components/task-actions";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { compactNumber, describeLift, formatLabel, longDate, PLATFORM_LABEL } from "@/lib/format";
+import { getServices } from "@/lib/services";
+
+export const dynamic = "force-dynamic";
+
+const STATUS_COPY: Record<string, string> = {
+  pending: "Waiting for you",
+  posted: "Posted, collecting results",
+  measured: "Results are in",
+  learned: "Folded into the playbook",
+  skipped: "Skipped",
+  expired: "Expired",
+};
+
+export default async function TodayPage() {
+  const { repositories } = getServices();
+  const today = new Date().toISOString().slice(0, 10);
+  const task = await repositories.tasks.findByDate(today);
+
+  if (!task) {
+    const recent = await repositories.tasks.listRecent(5);
+    return (
+      <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr]">
+        <section className="reveal">
+          <p className="eyebrow mb-3">{longDate(today)}</p>
+          <h1 className="display text-6xl leading-[0.95] md:text-7xl">No task yet.</h1>
+          <p className="text-muted-foreground mt-6 max-w-md">
+            The worker builds one at 06:00. You can build it now. It needs an approved niche and at least one platform with fresh posts.
+          </p>
+          <div className="mt-8">
+            <BuildTaskForm />
+          </div>
+        </section>
+        <Earlier tasks={recent} />
+      </div>
+    );
+  }
+
+  const [source, analysis, outcomes, recent] = await Promise.all([
+    repositories.posts.findById(task.sourcePostId),
+    repositories.analyses.find(task.sourcePostId),
+    repositories.learning.recentOutcomes(60),
+    repositories.tasks.listRecent(6),
+  ]);
+  const mine = outcomes.filter((o) => o.taskId === task.id);
+  const platform = PLATFORM_LABEL[task.platform];
+  const { brief } = task;
+
+  return (
+    <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr]">
+      <article className="space-y-12">
+        <header className="reveal" style={{ "--i": 0 } as React.CSSProperties}>
+          <p className="eyebrow mb-3">{longDate(task.date)}</p>
+          <h1 className="display text-6xl leading-[0.95] md:text-7xl">
+            Make a {formatLabel(task.format).toLowerCase()} for <span className="text-signal italic">{platform}</span>.
+          </h1>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{STATUS_COPY[task.status] ?? task.status}</Badge>
+            {analysis ? <Badge variant="secondary">{analysis.hookType} hook</Badge> : null}
+            {analysis ? <Badge variant="secondary">{analysis.topic}</Badge> : null}
+          </div>
+        </header>
+
+        <section className="reveal space-y-4" style={{ "--i": 1 } as React.CSSProperties}>
+          <h2 className="eyebrow">01 · Open with</h2>
+          <blockquote className="display border-signal border-l-2 pl-6 text-4xl leading-tight md:text-5xl">{brief.hook}</blockquote>
+        </section>
+
+        <section className="reveal space-y-4" style={{ "--i": 2 } as React.CSSProperties}>
+          <h2 className="eyebrow">02 · Structure</h2>
+          <ol className="divide-border divide-y">
+            {brief.structure.map((beat, i) => (
+              <li key={beat.beat} className="grid grid-cols-[2.5rem_1fr] gap-3 py-3">
+                <span className="text-muted-foreground font-mono text-xs leading-6">{String(i + 1).padStart(2, "0")}</span>
+                <p>
+                  <span className="font-medium">{beat.beat}.</span> <span className="text-muted-foreground">{beat.note}</span>
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="reveal space-y-4" style={{ "--i": 3 } as React.CSSProperties}>
+          <h2 className="eyebrow">03 · Make it yours</h2>
+          <ul className="list-disc space-y-2 pl-5">
+            {brief.whatToChange.map((change) => (
+              <li key={change}>{change}</li>
+            ))}
+          </ul>
+        </section>
+
+        {brief.script ? (
+          <section className="reveal space-y-3" style={{ "--i": 4 } as React.CSSProperties}>
+            <div className="flex items-center justify-between">
+              <h2 className="eyebrow">04 · Script</h2>
+              <CopyButton value={brief.script} />
+            </div>
+            <p className="whitespace-pre-wrap leading-relaxed">{brief.script}</p>
+            {brief.shotList ? (
+              <ul className="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
+                {brief.shotList.map((shot) => (
+                  <li key={shot}>{shot}</li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
+
+        <section className="reveal space-y-3" style={{ "--i": 5 } as React.CSSProperties}>
+          <div className="flex items-center justify-between">
+            <h2 className="eyebrow">Caption</h2>
+            <CopyButton value={brief.caption} />
+          </div>
+          <p className="bg-card whitespace-pre-wrap rounded-md border p-4">{brief.caption}</p>
+          <dl className="text-muted-foreground grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <dt className="eyebrow mb-1">Post at</dt>
+              <dd className="text-foreground">{brief.suggestedPostTime}</dd>
+            </div>
+            <div>
+              <dt className="eyebrow mb-1">Watch</dt>
+              <dd className="text-foreground">{brief.metricToWatch}</dd>
+            </div>
+          </dl>
+        </section>
+      </article>
+
+      <aside className="space-y-8 lg:sticky lg:top-8 lg:self-start">
+        {task.status === "pending" ? (
+          <Card className="reveal" style={{ "--i": 2 } as React.CSSProperties}>
+            <CardHeader>
+              <CardTitle className="display text-2xl font-normal">When it's live</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-8">
+              <RecordLinkForm taskId={task.id} platformLabel={platform} />
+              <div className="rule" />
+              <SkipForm taskId={task.id} />
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {task.status !== "pending" && task.status !== "skipped" ? (
+          <Card className="reveal">
+            <CardHeader>
+              <CardTitle className="display text-2xl font-normal">Results</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {mine.length === 0 ? (
+                <p className="text-muted-foreground text-sm">First check runs one hour after you posted.</p>
+              ) : (
+                <ul className="divide-border divide-y text-sm">
+                  {mine.map((o) => (
+                    <li key={o.horizon} className="flex justify-between py-2">
+                      <span className="text-muted-foreground font-mono text-xs">{o.horizon}</span>
+                      <span>{describeLift(o.lift)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {source ? (
+          <Card className="reveal" style={{ "--i": 3 } as React.CSSProperties}>
+            <CardHeader>
+              <CardTitle className="eyebrow">Inspired by</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <a href={source.url} target="_blank" rel="noreferrer" className="hover:text-signal inline-flex items-center gap-1 font-medium">
+                @{source.authorHandle} on {PLATFORM_LABEL[source.platform]} <ArrowUpRight className="size-3.5" />
+              </a>
+              <p className="text-muted-foreground line-clamp-6 whitespace-pre-wrap">{source.text}</p>
+              <p className="font-mono text-xs">
+                {[
+                  source.metrics.views !== undefined ? `${compactNumber(source.metrics.views)} views` : null,
+                  source.metrics.likes !== undefined ? `${compactNumber(source.metrics.likes)} likes` : null,
+                  source.metrics.comments !== undefined ? `${compactNumber(source.metrics.comments)} comments` : null,
+                ]
+                  .filter((s) => s !== null)
+                  .join(" · ")}
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        <Earlier tasks={recent.filter((t) => t.id !== task.id)} />
+      </aside>
+    </div>
+  );
+}
+
+function Earlier({ tasks }: { tasks: { id: string; date: string; platform: keyof typeof PLATFORM_LABEL; format: string; status: string }[] }) {
+  if (tasks.length === 0) return null;
+  return (
+    <section className="reveal" style={{ "--i": 4 } as React.CSSProperties}>
+      <h2 className="eyebrow mb-3">Earlier</h2>
+      <ul className="divide-border divide-y text-sm">
+        {tasks.map((t) => (
+          <li key={t.id} className="flex items-baseline justify-between gap-4 py-2.5">
+            <span>
+              {longDate(t.date)} <span className="text-muted-foreground">· {PLATFORM_LABEL[t.platform]}, {formatLabel(t.format).toLowerCase()}</span>
+            </span>
+            <span className="text-muted-foreground text-xs">{STATUS_COPY[t.status] ?? t.status}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
