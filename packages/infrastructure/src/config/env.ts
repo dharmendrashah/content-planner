@@ -7,6 +7,8 @@ const EnvSchema = z
     SCRAPLING_MCP_AUTH_TOKEN: z.string().min(1),
     GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(1),
     LLM_MODEL: z.string().min(1).default("gemini-3.5-flash"),
+    JUDGE_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+    MINDCASE_API_KEY: z.string().min(1).optional(),
     EMBEDDING_PROVIDER: z.enum(["local", "openai"]).default("local"),
     OPENAI_API_KEY: z.string().min(1).optional(),
     REDDIT_CLIENT_ID: z.string().min(1).optional(),

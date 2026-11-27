@@ -16,3 +16,4 @@ export * from "./judges/rules";
 export * from "./judges/steps";
 export * from "./write-brief";
 export * from "./relevance-filter";
+export * from "./judges/brief-reviewer";

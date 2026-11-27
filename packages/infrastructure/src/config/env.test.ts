@@ -12,6 +12,8 @@ describe("parseEnv", () => {
     const env = parseEnv(base);
     expect(env.EMBEDDING_PROVIDER).toBe("local");
     expect(env.LLM_MODEL).toBe("gemini-3.5-flash");
+    expect(env.JUDGE_MODEL).toBe("gemini-3.8-flash");
+    expect(env.MINDCASE_API_KEY).toBeUndefined();
     expect(env.SCRAPLING_MCP_URL).toBe("http://scrapling-mcp:8000/mcp");
   });
 

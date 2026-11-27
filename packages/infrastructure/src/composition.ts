@@ -4,7 +4,10 @@ import {
   BuildDailyTask,
   CollectPosts,
   ExpandNiche,
+  JudgedBriefReviewer,
+  LlmJudge,
   RankPosts,
+  RelevanceFilter,
   RecordPostedLink,
   SkipTask,
   TrackPostMetrics,
@@ -15,6 +18,10 @@ import {
 import { InstagramCollector } from "./collectors/instagram/collector";
 import { LinkedInCollector } from "./collectors/linkedin/collector";
 import { PlatformPostReader } from "./collectors/reader";
+import { MindcaseClient } from "./mindcase/client";
+import { MindcaseCollector } from "./mindcase/collector";
+import { MindcasePostReader } from "./mindcase/reader";
+import { PLATFORMS } from "@planner/domain";
 import { RedditApiClient } from "./collectors/reddit/api";
 import { RedditCollector } from "./collectors/reddit/collector";
 import { TikTokCollector } from "./collectors/tiktok/collector";
@@ -63,18 +70,22 @@ export const createServices = (env: Env) => {
       : scraper;
   const state = (platform: string) => `${env.SCRAPLING_STATE_DIR}/${platform}.json`;
 
-  const collectors: Collector[] = [
-    new RedditCollector(redditHttp),
-    new TikTokCollector(scraper, state("tiktok")),
-    new XCollector(scraper, state("x")),
-    new InstagramCollector(scraper, state("instagram")),
-    new LinkedInCollector(scraper, clock, state("linkedin")),
-  ];
+  const mindcase = env.MINDCASE_API_KEY ? new MindcaseClient({ apiKey: env.MINDCASE_API_KEY }) : null;
+  const collectors: Collector[] = mindcase
+    ? PLATFORMS.map((platform) => new MindcaseCollector(platform, mindcase))
+    : [
+        new RedditCollector(redditHttp),
+        new TikTokCollector(scraper, state("tiktok")),
+        new XCollector(scraper, state("x")),
+        new InstagramCollector(scraper, state("instagram")),
+        new LinkedInCollector(scraper, clock, state("linkedin")),
+      ];
+  const judge = new LlmJudge(createGeminiClient(env.JUDGE_MODEL), 7, () => clock.now());
 
-  const reader = new PlatformPostReader(scraper, clock, (platform) => state(platform), redditHttp);
+  const reader = mindcase ? new MindcasePostReader(mindcase) : new PlatformPostReader(scraper, clock, (platform) => state(platform), redditHttp);
   const scheduler = new LazyTrackingScheduler(() => startBossClient(env.DATABASE_URL));
 
-  const rankPosts = new RankPosts({ posts, analyses, niche, llm, clock });
+  const rankPosts = new RankPosts({ posts, analyses, niche, llm, clock, relevance: new RelevanceFilter(llm) });
 
   return {
     handle,
@@ -91,6 +102,8 @@ export const createServices = (env: Env) => {
       llm,
       rng: createRng(Date.now()),
       clock,
+      briefReviewer: new JudgedBriefReviewer(judge, () => niche.getApproved()),
+      maxBriefAttempts: 3,
     }),
     expandNiche: new ExpandNiche(llm),
     recordPostedLink: new RecordPostedLink({ tasks, posts, snapshots, reader, embedder, scheduler, clock }),

@@ -8,7 +8,7 @@ It never posts for you and never rewrites its own code. What it learns lives in 
 
 ## Run it
 
-You need Docker, a Gemini API key, and a Reddit script app (free, see below).
+You need Docker, a Gemini API key, and either a [Mindcase](https://mindcase.co) API key (recommended, covers all seven platforms with no logins) or a Reddit script app plus throwaway accounts for the Scrapling collectors.
 
 ```bash
 cp .env.example .env          # fill in the values
@@ -20,9 +20,20 @@ Open `https://<SITE_ADDRESS>` and sign in with `ADMIN_PASSWORD`. For a local tri
 First run:
 
 1. **Niche**: describe your niche and list a few accounts as `platform:handle`. Review what the AI expanded it into, then approve.
-2. **Health**: press "Run now" per platform. Reddit needs `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` from <https://www.reddit.com/prefs/apps> (type "script"). Reddit blocks anonymous requests from servers.
-3. X, Instagram, LinkedIn and TikTok need a logged-in session. Use a separate throwaway account. Export its Playwright storage state and copy it in: `docker compose -f docker/compose.yml cp x.json scrapling-mcp:/app/state/x.json`.
+2. **Health**: press "Run now" per platform. With `MINDCASE_API_KEY` set there is nothing else to configure. Without it, Reddit needs `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` from <https://www.reddit.com/prefs/apps> (type "script"). Reddit blocks anonymous requests from servers.
+3. Without Mindcase, X, Instagram, LinkedIn and TikTok need a logged-in session. Use a separate throwaway account. Export its Playwright storage state and copy it in: `docker compose -f docker/compose.yml cp x.json scrapling-mcp:/app/state/x.json`.
 4. **Today**: press "Build today's task" or wait for 06:00 in `SCHEDULE_TZ`.
+
+## Quality gates
+
+Nothing reaches you unreviewed. Each step has cheap deterministic rules and then an LLM judge on a different model from the writer (`JUDGE_MODEL`):
+
+- **Collection**: enough posts, recent, valid, with engagement numbers.
+- **Relevance filter**: drops off-niche, engagement-bait and self-promotion posts before ranking.
+- **Ranking**: penalises comment-gated bait, ignores posts with no traction, one finalist per author.
+- **Brief**: the judge reviews every attempt and its fixes feed the next one (up to three). Hard rules reject copied wording, AI-sounding phrasing and any result, figure or experience stated as yours that you did not supply.
+
+`pnpm --filter @planner/infrastructure live:coldbirds -- --secrets <env file> --report <out.md>` runs the whole pipeline against a real business and writes a report with every judge verdict. The first one is in `docs/live-runs/`.
 
 ## Layout
 
@@ -48,13 +59,13 @@ pnpm test         # integration tests start a pgvector container, so Docker must
 
 ## What is verified and what is not
 
-Verified: all domain, application and infrastructure logic (192 tests, including a full collect-to-playbook run against real Postgres with pgvector), the Docker images, migrations, the web app against Postgres, and the Scrapling MCP client against the real Scrapling container.
+Verified: all domain, application and infrastructure logic (294 tests, including a full collect-to-playbook run against real Postgres with pgvector), the Docker images, migrations, the web app against Postgres, and the Scrapling MCP client against the real Scrapling container.
 
 Not verified, because it needs live accounts or keys:
 
-- The X, TikTok, Instagram and LinkedIn mappers use fixtures built from each platform's documented response shape. Expect to adjust them the first time you run against a real session. A failed mapping shows as "Layout changed" on the Health page.
+- The Scrapling mappers for X, TikTok, Instagram and LinkedIn use hand-built fixtures and have never run against a live session. The Mindcase collectors are verified against real API responses on all seven platforms, which is why they are the default when `MINDCASE_API_KEY` is set.
 - Gemini output quality and the exact model id (`LLM_MODEL`, default `gemini-3.5-flash`).
 - Reddit through the official API.
-- Reading your own post's metrics from X, Instagram, LinkedIn and TikTok after you paste the link. If a read fails, the post is still recorded and the check retries.
+- Reading your own post's metrics after you paste the link. Mindcase can read a post by URL on six platforms (not Threads). That path is tested with real sample data but not on your own published post. If a read fails, the post is still recorded and the check retries.
 
 Scraping logged-in platforms can break their terms and can get accounts restricted. That is why collection uses throwaway accounts and posting stays manual.
