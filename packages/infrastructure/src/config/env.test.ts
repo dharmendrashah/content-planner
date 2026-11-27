@@ -16,15 +16,15 @@ describe("parseEnv", () => {
   });
 
   it("reports every missing variable in one readable error", () => {
-    expect(() => parseEnv({})).toThrowError(/DATABASE_URL[\s\S]*GOOGLE_GENERATIVE_AI_API_KEY/);
+    expect(() => parseEnv({})).toThrow(/DATABASE_URL[\s\S]*GOOGLE_GENERATIVE_AI_API_KEY/);
   });
 
   it("requires an OpenAI key when the openai embedder is chosen", () => {
-    expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "openai" })).toThrowError(/OPENAI_API_KEY/);
+    expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "openai" })).toThrow(/OPENAI_API_KEY/);
     expect(parseEnv({ ...base, EMBEDDING_PROVIDER: "openai", OPENAI_API_KEY: "sk" }).OPENAI_API_KEY).toBe("sk");
   });
 
   it("rejects an unknown embedding provider", () => {
-    expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "cohere" })).toThrowError(/EMBEDDING_PROVIDER/);
+    expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "cohere" })).toThrow(/EMBEDDING_PROVIDER/);
   });
 });

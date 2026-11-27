@@ -13,7 +13,7 @@ const EnvSchema = z
   })
   .refine((env) => env.EMBEDDING_PROVIDER !== "openai" || env.OPENAI_API_KEY !== undefined, {
     path: ["OPENAI_API_KEY"],
-    message: "OPENAI_API_KEY is required when EMBEDDING_PROVIDER=openai",
+    error: "OPENAI_API_KEY is required when EMBEDDING_PROVIDER=openai",
   });
 
 export type Env = z.infer<typeof EnvSchema>;
