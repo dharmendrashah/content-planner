@@ -1,0 +1,12 @@
+{
+  "name": "@planner/infrastructure",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@planner/application": "workspace:*",
+    "@planner/domain": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

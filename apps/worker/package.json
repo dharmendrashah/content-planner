@@ -1,0 +1,11 @@
+{
+  "name": "@planner/worker",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "start": "tsx src/main.ts" },
+  "dependencies": {
+    "@planner/application": "workspace:*",
+    "@planner/domain": "workspace:*",
+    "@planner/infrastructure": "workspace:*"
+  }
+}
