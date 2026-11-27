@@ -116,6 +116,7 @@ export const judgeSamples = (
       "The posts use clearly different angles and different openings. Five rewordings of one idea fail.",
       "Each recreates the pattern that made the source work, with its own wording, story and example.",
       "None states a result, customer or experience as the founder's own. The only facts about the founder are in the business description.",
+      "No price, cost, volume or percentage appears unless it is a well-known platform limit. Reusing the source post's figures also fails. An invented figure presented as fact is a fabrication.",
       "They are accurate, useful to a practitioner in this audience, and sound like a person wrote them. No AI-sounding phrasing, filler or engagement bait.",
     ],
     material: [

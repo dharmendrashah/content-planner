@@ -69,6 +69,29 @@ describe("checkSamples", () => {
     expect(r.report.problems.join()).toContain("invented");
   });
 
+  it("rejects an unsourced statistic but allows a threshold", () => {
+    const r = check([
+      { angle: "stat", text: "Specific context gets 40% higher reply rates, so name the pain point in line one." },
+      { angle: "limit", text: "Keep bounce rate under 2% and cap each inbox at 30 sends a day before you scale." },
+    ]);
+    expect(r.clean.map((s) => s.angle)).toEqual(["limit"]);
+    expect(r.report.problems.join()).toContain("statistic");
+  });
+
+  it("rejects figures borrowed from the original and sets that end on too many questions", () => {
+    const borrowed = checkSamples({ platform: "x", sourceText: "Booking 10 calls took 3,400 touches.", maxSharedWords: 8, samples: [{ angle: "b", text: "You need about 3400 touches to book a handful of calls, so plan the list size first." }] });
+    expect(borrowed.clean).toHaveLength(0);
+    expect(borrowed.report.problems.join()).toContain("figures");
+    const qs = [
+      "Which do you audit first when replies stop: the list, the copy or the inbox placement?",
+      "How long does your team warm a fresh secondary domain before it carries real volume?",
+      "Where do your bounce checks sit in the sequence build, before upload or after?",
+    ].map((text, i) => ({ angle: `q${i}`, text }));
+    const r = check(qs);
+    expect(r.clean).toHaveLength(2);
+    expect(r.report.problems.join()).toContain("question");
+  });
+
   it("rejects more than one placeholder in a post", () => {
     const r = check([{ angle: "many", text: "We got [your figure] replies from [your figure] emails in [your figure] days with this." }]);
     expect(r.clean).toHaveLength(0);

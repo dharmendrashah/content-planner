@@ -15,6 +15,21 @@ const sentences = (text: string): string[] =>
 export const unsupportedClaims = (text: string): string[] =>
   sentences(withoutPlaceholders(text)).filter((s) => FIRST_PERSON.test(s) && RESULT_VERB.test(s) && FIGURE.test(s));
 
+const PERCENT = /\d[\d.,]*\s?%/;
+const EFFECT = /\b(higher|lower|more|fewer|less|better|worse|increase[sd]?|boost(?:s|ed)?|lift(?:s|ed)?|improv\w*|faster|slower|uplift|gains?|drops?|reduces?|cuts?)\b/i;
+const SHARE_OF = /\d\s?%\s+of\b|\b(?:up to|nearly|about|roughly|around|over|more than|almost)\s+\d[\d.,]*\s?%/i;
+const STUDY = /\b(studies show|research shows|data shows|according to|on average|statistically|(?:\d+|nine|eight|seven|six) (?:out of|in) (?:10|ten))\b/i;
+
+/** Sentences that quote a statistic as fact, such as "gets 40% higher reply rates". Thresholds like "under 2% bounces" are fine. */
+export const unsourcedStatistics = (text: string): string[] =>
+  sentences(withoutPlaceholders(text)).filter((s) => (PERCENT.test(s) && (EFFECT.test(s) || SHARE_OF.test(s))) || STUDY.test(s));
+
+const BIG_FIGURE = /[$€£]\s?\d[\d,.]*[km]?|\b\d{1,3}(?:,\d{3})+\b|\b\d{3,}\b/g;
+
+/** Specific figures in a text: money, numbers with thousands separators, and numbers of three or more digits. */
+export const specificFigures = (text: string): string[] =>
+  [...new Set((text.match(BIG_FIGURE) ?? []).map((f) => f.replace(/[,\s]/g, "").toLowerCase()))];
+
 const SALES_CTA = [
   /\bbook (?:an? )?(?:free |quick |intro |discovery |strategy )*(?:call|demo|meeting)\b/i,
   /\bapply to work with (?:us|me)\b/i,

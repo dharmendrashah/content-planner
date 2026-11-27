@@ -5,6 +5,8 @@ import {
   type PostFormat,
   longestSharedWordRun,
   slopFindings,
+  specificFigures,
+  unsourcedStatistics,
   unsupportedClaims,
 } from "@planner/domain";
 import type { StoredPost } from "../ports";
@@ -96,7 +98,7 @@ export const SAMPLE_SPECS: Readonly<Record<SamplePlatform, SampleSpec>> = {
   x: { count: 5, min: 40, max: 280 },
   threads: { count: 5, min: 60, max: 500 },
   linkedin: { count: 4, min: 400, max: 3000 },
-  reddit: { count: 4, min: 200, max: 3000 },
+  reddit: { count: 4, min: 300, max: 1500 },
 };
 
 const REDDIT_TITLE_MAX = 300;
@@ -126,8 +128,12 @@ const problemsFor = (sample: Sample, spec: SampleSpec, platform: SamplePlatform,
   const hashtags = (text.match(/(^|\s)#\w+/g) ?? []).length;
   if (hashtags > 3) found.push(`${hashtags} hashtags, limit 3`);
   for (const claim of unsupportedClaims(text)) found.push(`states a result as the founder's own (invented): "${claim.slice(0, 80)}"`);
+  for (const stat of unsourcedStatistics(text)) found.push(`quotes an unsourced statistic as fact: "${stat.slice(0, 80)}"`);
   const placeholders = (text.match(/\[[^\]]*\]/g) ?? []).length;
   if (placeholders > 1) found.push(`${placeholders} placeholders, limit 1`);
+  const sourceFigures = new Set(specificFigures(sourceText));
+  const reused = specificFigures(text).filter((f) => sourceFigures.has(f));
+  if (reused.length > 0) found.push(`reuses the original's figures (${reused.join(", ")}). Use no specific prices, volumes or counts`);
   const shared = longestSharedWordRun(text, sourceText);
   if (shared >= maxShared) found.push(`copies ${shared} words in a row from the original`);
   if (platform === "reddit") {
@@ -148,6 +154,8 @@ export const checkSamples = (input: SampleCheckInput): SampleCheckResult => {
   input.samples.forEach((sample, i) => {
     const label = `sample ${i + 1} (${sample.angle})`;
     const problems = problemsFor(sample, spec, input.platform, input.sourceText, input.maxSharedWords);
+    const questions = accepted.filter((a) => a.text.trim().endsWith("?")).length;
+    if (sample.text.trim().endsWith("?") && questions >= 2) problems.push("too many posts end on a question: at most 2 per set");
     if (accepted.some((a) => a.angle.trim().toLowerCase() === sample.angle.trim().toLowerCase())) problems.push("angle is already used by another sample");
     const twin = accepted.find((a) => longestSharedWordRun(a.text, sample.text) >= input.maxSharedWords);
     if (twin) problems.push(`repeats the wording of the "${twin.angle}" sample`);

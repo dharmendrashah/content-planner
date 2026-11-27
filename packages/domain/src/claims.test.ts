@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { salesCtaCount, unsupportedClaims } from "./index";
+import { salesCtaCount, specificFigures, unsourcedStatistics, unsupportedClaims } from "./index";
 
 describe("unsupportedClaims", () => {
   it.each([
@@ -44,5 +44,31 @@ describe("salesCtaCount", () => {
     "Our agency template for subject lines under four words.",
   ])("leaves teaching content alone: %s", (text) => {
     expect(salesCtaCount(text)).toBe(0);
+  });
+});
+
+describe("unsourcedStatistics", () => {
+  it.each([
+    "Specific context gets 40% higher reply rates.",
+    "Studies show personalised openers win.",
+    "Replies rose 3x, according to our tests.",
+    "Up to 10% of B2B emails become invalid within six months.",
+    "About 30% of lists are stale on day one.",
+  ])("flags %s", (text) => {
+    expect(unsourcedStatistics(text).length).toBeGreaterThan(0);
+  });
+  it.each([
+    "Keep bounce rate under 2% before you scale a domain.",
+    "Cap each inbox at 30 emails a day.",
+    "Warm new domains for 14 days.",
+  ])("allows thresholds and limits: %s", (text) => {
+    expect(unsourcedStatistics(text)).toEqual([]);
+  });
+});
+
+describe("specificFigures", () => {
+  it("finds money and large numbers but not small limits", () => {
+    expect(specificFigures("Booking 10 calls takes over 3,400 touches and a $7,500 pass. Cap at 30 per inbox.").sort()).toEqual(["$7500", "3400"]);
+    expect(specificFigures("Cap at 30 per inbox for 14 days.")).toEqual([]);
   });
 });
