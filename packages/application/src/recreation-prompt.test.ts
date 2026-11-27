@@ -100,6 +100,23 @@ describe("buildRecreationPrompt", () => {
     expect(p).toContain("on-screen text");
   });
 
+  it("asks video for a teleprompter delivered with the original speaker's emotions and expressions", () => {
+    const p = build({ platform: "tiktok", format: "short_video", source: source({ platform: "tiktok" }) });
+    expect(p).toContain("TELEPROMPTER");
+    expect(p).toContain("same emotions and expressions as the original speaker");
+    expect(p).toContain("[pause 1 second]");
+    expect(p).toContain("Cues are never read aloud");
+    expect(p).toContain("Original delivery notes");
+  });
+
+  it("leaves the teleprompter and delivery notes out of text and image prompts", () => {
+    for (const [platform, format] of [["x", "thread"], ["instagram", "image_post"]] as const) {
+      const p = build({ platform, format, source: source({ platform }) });
+      expect(p).not.toContain("TELEPROMPTER");
+      expect(p).not.toContain("Original delivery notes");
+    }
+  });
+
   it("asks for exact panel text and alt text for images and carousels", () => {
     const p = build({ platform: "instagram", format: "image_post", source: source({ platform: "instagram" }) });
     expect(p).toContain("exact on-screen text");

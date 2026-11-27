@@ -39,7 +39,14 @@ const deliverable = (format: PostFormat): string => {
     return "Write 5 distinct posts ready to paste. Give each a different angle (for example a contrarian take, a checklist, a common-mistake teardown, a question-led post, a short how-to) and label it. Respect the length limit above. No commentary around the posts.";
   }
   if (format === "short_video") {
-    return "Write: (1) the script as spoken words, with the hook in the first 2 seconds; (2) a numbered shot list, each shot with its on-screen text; (3) a caption; (4) a suggested posting time. Write out in full anything that is read aloud or shown on screen.";
+    return [
+      "Write all of these:",
+      "(1) The script as spoken words, with the hook in the first 2 seconds.",
+      "(2) A numbered shot list, each shot with its on-screen text.",
+      "(3) A TELEPROMPTER version: only the words to be read aloud, one short line per breath, large enough to read at a glance. The speaker must deliver it with the same emotions and expressions as the original speaker. Work out the original's energy from its wording, punctuation and pacing, and from the delivery notes above if any. Put a delivery cue in [brackets] before each line where the feeling changes, for example [excited, fast], [lean in, lower voice], [deadpan], [smile], [raise eyebrows], [pause 1 second]. Mark words to stress in CAPS. Give a one-line summary of the overall emotional arc first (for example: curious, then frustrated, then relieved). Cues are never read aloud.",
+      "(4) A caption and a suggested posting time.",
+      "Write out in full anything that is read aloud or shown on screen.",
+    ].join("\n");
   }
   return "Write: (1) the creative spec, with the layout and the exact on-screen text for every panel or slide, short enough to read on a phone; (2) a caption; (3) alt text. Write all text in full so nothing is left to draft.";
 };
@@ -67,6 +74,7 @@ export const buildRecreationPrompt = (input: RecreationPromptInput): string => {
     `Author: ${author}`,
     `Posted: ${source.postedAt.toISOString().slice(0, 10)} (${daysAgo(source.postedAt, now)})`,
     `Performance: ${metricsLine(source)}`,
+    ...(format === "short_video" ? ["Original delivery notes (optional, add after watching it: tone, pace, facial expressions, gestures): ______"] : []),
     "Full text, verbatim:",
     "<<<ORIGINAL",
     source.text,
