@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { NicheDraft } from "@/lib/niche-draft";
 
 const Message = ({ state }: { state: ActionState }) =>
   state.error ? (
@@ -25,7 +26,6 @@ const Message = ({ state }: { state: ActionState }) =>
 
 export function NicheForm() {
   const [draftState, expand] = useActionState<NicheDraftState, FormData>(expandNicheAction, {});
-  const [approveState, approve] = useActionState<ActionState, FormData>(approveNicheAction, {});
   const draft = draftState.draft;
 
   return (
@@ -50,34 +50,7 @@ export function NicheForm() {
         <SubmitButton pendingLabel="Reading your niche…">Expand with AI</SubmitButton>
       </form>
 
-      {draft ? (
-        <form action={approve} className="space-y-6 border-t pt-10">
-          <div>
-            <p className="eyebrow mb-2">Draft</p>
-            <h2 className="display text-3xl">Check what the AI understood.</h2>
-            <p className="text-muted-foreground mt-2 text-sm">Edit anything. One item per line.</p>
-          </div>
-          <input type="hidden" name="description" value={draft.description} />
-          <input type="hidden" name="seedAccounts" value={draft.seedAccounts} />
-          <div className="grid gap-6 md:grid-cols-3">
-            <Field label="Keywords" name="keywords" defaultValue={draft.keywords} />
-            <Field label="Hashtags" name="hashtags" defaultValue={draft.hashtags} />
-            <Field label="Subreddits" name="subreddits" defaultValue={draft.subreddits} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="audience">Audience</Label>
-            <Input id="audience" name="audience" defaultValue={draft.audience} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="voiceNotes">Your voice</Label>
-            <Textarea id="voiceNotes" name="voiceNotes" rows={3} defaultValue={draft.voiceNotes} />
-          </div>
-          <Message state={approveState} />
-          <SubmitButton size="lg" pendingLabel="Saving…">
-            Approve this niche
-          </SubmitButton>
-        </form>
-      ) : null}
+      {draft ? <ApproveForm draft={draft} heading="Check what the AI understood." eyebrow="Draft" /> : null}
     </div>
   );
 }
@@ -88,5 +61,37 @@ function Field({ label, name, defaultValue }: { label: string; name: string; def
       <Label htmlFor={name}>{label}</Label>
       <Textarea id={name} name={name} rows={8} defaultValue={defaultValue} className="font-mono text-sm" />
     </div>
+  );
+}
+
+export function ApproveForm({ draft, heading, eyebrow }: { draft: NicheDraft; heading: string; eyebrow: string }) {
+  const [approveState, approve] = useActionState<ActionState, FormData>(approveNicheAction, {});
+  return (
+    <form action={approve} className="space-y-6 border-t pt-10">
+      <div>
+        <p className="eyebrow mb-2">{eyebrow}</p>
+        <h2 className="display text-3xl">{heading}</h2>
+        <p className="text-muted-foreground mt-2 text-sm">Edit anything. One item per line.</p>
+      </div>
+      <input type="hidden" name="description" value={draft.description} />
+      <input type="hidden" name="seedAccounts" value={draft.seedAccounts} />
+      <div className="grid gap-6 md:grid-cols-3">
+        <Field label="Keywords" name="keywords" defaultValue={draft.keywords} />
+        <Field label="Hashtags" name="hashtags" defaultValue={draft.hashtags} />
+        <Field label="Subreddits" name="subreddits" defaultValue={draft.subreddits} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="audience">Audience</Label>
+        <Input id="audience" name="audience" defaultValue={draft.audience} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="voiceNotes">Your voice</Label>
+        <Textarea id="voiceNotes" name="voiceNotes" rows={3} defaultValue={draft.voiceNotes} />
+      </div>
+      <Message state={approveState} />
+      <SubmitButton size="lg" pendingLabel="Saving…">
+        Approve this niche
+      </SubmitButton>
+    </form>
   );
 }

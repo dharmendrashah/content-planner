@@ -14,6 +14,7 @@ import {
 import { NicheProfileSchema, PLATFORMS, PlatformSchema, type Platform } from "@planner/domain";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, createSessionToken, passwordMatches } from "@/lib/auth";
 import { getWebEnv } from "@/lib/env";
+import { toDraft, toList, type NicheDraft } from "@/lib/niche-draft";
 import { getServices } from "@/lib/services";
 
 export interface ActionState {
@@ -40,12 +41,6 @@ const text = (data: FormData, key: string): string => {
   const value = data.get(key);
   return typeof value === "string" ? value.trim() : "";
 };
-
-const lines = (value: string): string[] =>
-  value
-    .split(/\r?\n|,/)
-    .map((l) => l.trim().replace(/^[#@]|^r\//, ""))
-    .filter((l) => l.length > 0);
 
 export async function loginAction(_prev: ActionState, data: FormData): Promise<ActionState> {
   const env = getWebEnv();
@@ -101,15 +96,7 @@ export async function skipTaskAction(_prev: ActionState, data: FormData): Promis
 }
 
 export interface NicheDraftState extends ActionState {
-  readonly draft?: {
-    readonly description: string;
-    readonly keywords: string;
-    readonly hashtags: string;
-    readonly subreddits: string;
-    readonly audience: string;
-    readonly voiceNotes: string;
-    readonly seedAccounts: string;
-  };
+  readonly draft?: NicheDraft;
 }
 
 export async function expandNicheAction(_prev: NicheDraftState, data: FormData): Promise<NicheDraftState> {
@@ -134,17 +121,7 @@ export async function expandNicheAction(_prev: NicheDraftState, data: FormData):
       description,
       seedAccounts: seeds.filter((s): s is { platform: Platform; handle: string } => s !== null),
     });
-    return {
-      draft: {
-        description: profile.description,
-        keywords: profile.keywords.join("\n"),
-        hashtags: profile.hashtags.join("\n"),
-        subreddits: profile.subreddits.join("\n"),
-        audience: profile.audience,
-        voiceNotes: profile.voiceNotes,
-        seedAccounts: profile.seedAccounts.map((s) => `${s.platform}:${s.handle}`).join("\n"),
-      },
-    };
+    return { draft: toDraft(profile) };
   } catch (error) {
     return { error: messageOf(error) };
   }
@@ -160,9 +137,9 @@ export async function approveNicheAction(_prev: ActionState, data: FormData): Pr
     });
   const parsed = NicheProfileSchema.safeParse({
     description: text(data, "description"),
-    keywords: lines(text(data, "keywords")),
-    hashtags: lines(text(data, "hashtags")),
-    subreddits: lines(text(data, "subreddits")),
+    keywords: toList(text(data, "keywords")),
+    hashtags: toList(text(data, "hashtags")),
+    subreddits: toList(text(data, "subreddits")),
     seedAccounts,
     audience: text(data, "audience"),
     voiceNotes: text(data, "voiceNotes"),

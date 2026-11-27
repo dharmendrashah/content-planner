@@ -1,4 +1,5 @@
-import { NicheForm } from "@/components/niche-form";
+import { ApproveForm, NicheForm } from "@/components/niche-form";
+import { toDraft } from "@/lib/niche-draft";
 import { Badge } from "@/components/ui/badge";
 import { getServices } from "@/lib/services";
 
@@ -11,6 +12,13 @@ export default async function NichePage() {
       <section className="reveal">
         <p className="eyebrow mb-3">Niche</p>
         <h1 className="display mb-10 text-6xl leading-[0.95]">What you make, and who it is for.</h1>
+        {approved ? (
+          <details className="mb-14 border-b pb-10">
+            <summary className="hover:text-signal cursor-pointer text-sm font-medium">Edit the approved niche</summary>
+            <p className="text-muted-foreground mt-3 text-sm">Change a keyword, subreddit or hashtag directly. Saving creates a new version and keeps the old one.</p>
+            <ApproveForm draft={toDraft(approved)} heading="Edit and approve." eyebrow="Approved niche" />
+          </details>
+        ) : null}
         <NicheForm />
       </section>
       <aside className="reveal" style={{ "--i": 2 } as React.CSSProperties}>
