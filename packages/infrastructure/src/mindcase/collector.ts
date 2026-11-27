@@ -6,6 +6,11 @@ import { PLATFORM_SPECS, type PlatformSpec } from "./platforms";
 
 const MIN_TEXT: Readonly<Record<Platform, number>> = { linkedin: 25, x: 25, reddit: 15, threads: 25, instagram: 10, tiktok: 10, youtube: 10 };
 
+const shorten = (message: string): string => {
+  const first = message.split(/\. /)[0] ?? message;
+  return first.replace(/^Some of your input could not be used.*$/, "input could not be used").slice(0, 120);
+};
+
 const URL_PATTERN = /https?:\/\/\S+/g;
 
 /** Drops link-only posts and repeats of the same text, which waste ranking slots. These are skipped on purpose, not counted invalid. */
@@ -22,6 +27,18 @@ export const dropEmptyAndRepeats = <T extends { text?: unknown }>(candidates: re
     kept.push(candidate);
   }
   return kept;
+};
+
+/** A short label for a call, so a failure says which subreddit, query or hashtag caused it. */
+export const describeCall = (params: Record<string, unknown>): string => {
+  const subreddit = typeof params["urls"] === "string" ? /reddit\.com\/r\/([^/?]+)/.exec(params["urls"])?.[1] : undefined;
+  if (subreddit) return `r/${subreddit}`;
+  for (const key of ["query", "searchQueries", "queries", "keyword", "hashtags", "urls", "inputs"]) {
+    const value = params[key];
+    const text = Array.isArray(value) ? value.join(", ") : typeof value === "string" ? value : undefined;
+    if (text) return `"${text.slice(0, 60)}"`;
+  }
+  return "unknown call";
 };
 
 export interface RunRecord {
@@ -52,7 +69,7 @@ export class MindcaseCollector implements Collector {
     const planned = this.spec.calls(plan.niche, perCall, this.now());
 
     const rows: unknown[] = [];
-    const errors: MindcaseError[] = [];
+    const errors: { error: MindcaseError; call: string }[] = [];
     for (const params of planned) {
       try {
         const result = await this.client.run(this.spec.agent, params);
@@ -60,14 +77,14 @@ export class MindcaseCollector implements Collector {
         rows.push(...result);
       } catch (error) {
         if (!(error instanceof MindcaseError)) throw error;
-        errors.push(error);
+        errors.push({ error, call: describeCall(params) });
         this.runs.push({ agent: this.spec.agent, params, rows: 0, error: error.message });
         if (error.kind === "balance" || error.kind === "auth") break;
       }
     }
 
     if (rows.length === 0 && errors.length > 0) {
-      const worst = errors[0];
+      const worst = errors[0]?.error;
       const status = worst?.kind === "rate_limited" ? "rate_limited" : "failed";
       return { status, posts: [], invalidCount: 0, error: worst?.message ?? "Mindcase failed" };
     }
@@ -80,7 +97,7 @@ export class MindcaseCollector implements Collector {
       status: statusFor(posts.length, invalidCount),
       posts,
       invalidCount,
-      ...(errors.length > 0 ? { error: `${errors.length} of ${planned.length} calls failed: ${errors[0]?.message ?? ""}` } : {}),
+      ...(errors.length > 0 ? { error: `${errors.length} of ${planned.length} calls failed. ${errors.slice(0, 2).map((e) => `${e.call}: ${shorten(e.error.message)}`).join("; ")}` } : {}),
     };
   }
 }

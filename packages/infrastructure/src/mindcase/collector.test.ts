@@ -94,6 +94,21 @@ describe("mindcase collector behaviour", () => {
     expect(batch.status).toBe("ok");
     expect(batch.posts.length).toBeGreaterThan(0);
     expect(batch.error).toContain("1 of 3 calls failed");
+    expect(batch.error).toContain('"linkedin outreach"');
+  });
+
+  it("names the failing subreddit so the Health page says what to fix", async () => {
+    const fake = new FakeMindcase((_, params) => (String(params["urls"]).includes("/r/sales/") ? new MindcaseError("failed", "input could not be used", "reddit/posts") : FIXTURES.reddit));
+    const batch = await new MindcaseCollector("reddit", fake, () => now).collect({ niche, limit: 30 });
+    expect(batch.status).toBe("ok");
+    expect(batch.error).toBe("1 of 3 calls failed. r/sales: input could not be used");
+  });
+
+  it("uses up to four subreddits and then one keyword search", async () => {
+    const fake = new FakeMindcase(() => []);
+    const wide = { ...niche, subreddits: ["a", "b", "c", "d", "e"] };
+    await new MindcaseCollector("reddit", fake, () => now).collect({ niche: wide, limit: 30 });
+    expect(fake.calls).toHaveLength(5);
   });
 
   it("reports failed when every call fails, and rate_limited when that is the cause", async () => {

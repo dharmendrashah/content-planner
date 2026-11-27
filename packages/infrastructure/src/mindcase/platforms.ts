@@ -104,7 +104,7 @@ const reddit: PlatformSpec = {
   calls: (niche, perCall) => {
     const keyword = niche.keywords[0];
     return [
-      ...niche.subreddits.slice(0, 3).map((s) => ({ urls: `https://www.reddit.com/r/${s}/`, ...(keyword ? { keyword } : {}), sortBy: "top", timeRange: "month", maxResults: perCall })),
+      ...niche.subreddits.slice(0, 4).map((s) => ({ urls: `https://www.reddit.com/r/${s}/`, ...(keyword ? { keyword } : {}), sortBy: "top", timeRange: "month", maxResults: perCall })),
       ...(keyword ? [{ keyword, sortBy: "top", timeRange: "week", maxResults: perCall }] : []),
     ];
   },
