@@ -1,0 +1,65 @@
+{
+  "_note": "Hand-built from X's SearchTimeline GraphQL shape. Not captured from live traffic. Verify with pnpm smoke:x.",
+  "data": {
+    "search_by_raw_query": {
+      "search_timeline": {
+        "timeline": {
+          "instructions": [
+            {
+              "type": "TimelineAddEntries",
+              "entries": [
+                {
+                  "content": {
+                    "itemContent": {
+                      "tweet_results": {
+                        "result": {
+                          "__typename": "Tweet",
+                          "rest_id": "1850000000000000001",
+                          "views": { "count": "182000" },
+                          "core": { "user_results": { "result": { "core": { "screen_name": "levelsio" }, "legacy": { "followers_count": 640000 } } } },
+                          "legacy": {
+                            "full_text": "I deleted my roadmap and shipped 4 features in a week. Planning is procrastination with a nicer font.",
+                            "created_at": "Thu Nov 26 09:12:00 +0000 2026",
+                            "favorite_count": 5400,
+                            "reply_count": 310,
+                            "retweet_count": 420,
+                            "quote_count": 80,
+                            "bookmark_count": 1200,
+                            "entities": {}
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "itemContent": {
+                      "tweet_results": {
+                        "result": {
+                          "__typename": "Tweet",
+                          "rest_id": "1850000000000000002",
+                          "core": { "user_results": { "result": { "legacy": { "screen_name": "smallmaker", "followers_count": 900 } } } },
+                          "legacy": {
+                            "full_text": "Thread: how I got 100 users with zero ad spend",
+                            "created_at": "Wed Nov 25 15:00:00 +0000 2026",
+                            "favorite_count": 800,
+                            "reply_count": 60,
+                            "retweet_count": 90,
+                            "quote_count": 5,
+                            "bookmark_count": 300,
+                            "entities": { "media": [{}] }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

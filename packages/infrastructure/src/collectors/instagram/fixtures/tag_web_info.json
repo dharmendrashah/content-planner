@@ -1,0 +1,40 @@
+{
+  "_note": "Hand-built from Instagram's web API shape. Not captured from live traffic. Verify with pnpm smoke:instagram.",
+  "data": {
+    "top": {
+      "sections": [
+        {
+          "layout_content": {
+            "medias": [
+              {
+                "media": {
+                  "code": "C1aBcDeFg",
+                  "taken_at": 1795400000,
+                  "media_type": 2,
+                  "product_type": "clips",
+                  "caption": { "text": "The one prompt that replaced my VA" },
+                  "user": { "username": "ai.with.sam" },
+                  "like_count": 48200,
+                  "comment_count": 902,
+                  "play_count": 1240000,
+                  "reshare_count": 3100
+                }
+              },
+              {
+                "media": {
+                  "code": "C1hIjKlMn",
+                  "taken_at": 1795450000,
+                  "media_type": 8,
+                  "caption": { "text": "5 slides on pricing your first SaaS" },
+                  "user": { "username": "saas.sketches" },
+                  "like_count": 9100,
+                  "comment_count": 140
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "_note": "Hand-built from LinkedIn's Voyager response shape. Not captured from live traffic. Verify with pnpm smoke:linkedin.",
+  "included": [
+    {
+      "entityUrn": "urn:li:fsd_update:(urn:li:activity:7300000000000000001,SEARCH_CONTENT)",
+      "commentary": { "text": { "text": "I fired my best client. Here is what happened next." } },
+      "actor": { "name": { "text": "Priya Shah" }, "subDescription": { "text": "3d • Edited" } },
+      "socialDetail": { "totalSocialActivityCounts": { "numLikes": 5400, "numComments": 410, "numShares": 120 } }
+    },
+    {
+      "entityUrn": "urn:li:fsd_update:(urn:li:activity:7300000000000000002,SEARCH_CONTENT)",
+      "commentary": { "text": { "text": "Stop writing job posts. Write problem statements." } },
+      "actor": { "name": { "text": "Marcus Lee" }, "subDescription": { "text": "1w" } },
+      "socialDetail": { "totalSocialActivityCounts": { "numLikes": 2100, "numComments": 90, "numShares": 30 } },
+      "content": { "imageComponent": {} }
+    },
+    { "entityUrn": "urn:li:fsd_update:(urn:li:activity:7300000000000000003,SEARCH_CONTENT)", "commentary": { "text": { "text": "no author or counts" } } }
+  ]
+}

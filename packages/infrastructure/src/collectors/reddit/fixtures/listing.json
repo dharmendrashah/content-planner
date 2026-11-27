@@ -1,0 +1,56 @@
+{
+  "kind": "Listing",
+  "data": {
+    "children": [
+      {
+        "kind": "t3",
+        "data": {
+          "id": "1abc23",
+          "title": "I stopped planning and just shipped",
+          "selftext": "Three weeks, no roadmap, 40 paying users.",
+          "author": "indie_dev",
+          "permalink": "/r/SaaS/comments/1abc23/i_stopped_planning_and_just_shipped/",
+          "ups": 1840,
+          "num_comments": 212,
+          "num_crossposts": 6,
+          "created_utc": 1795600000,
+          "is_self": true,
+          "is_video": false,
+          "over_18": false,
+          "stickied": false
+        }
+      },
+      {
+        "kind": "t3",
+        "data": {
+          "id": "1def45",
+          "title": "Weekly self-promo thread",
+          "selftext": "",
+          "author": "AutoModerator",
+          "permalink": "/r/SaaS/comments/1def45/weekly/",
+          "ups": 3,
+          "num_comments": 400,
+          "created_utc": 1795600100,
+          "is_self": true,
+          "stickied": true
+        }
+      },
+      {
+        "kind": "t3",
+        "data": {
+          "id": "1ghi67",
+          "title": "Chart: where my first 100 users came from",
+          "selftext": "",
+          "author": "data_nerd",
+          "permalink": "/r/SaaS/comments/1ghi67/chart/",
+          "ups": 920,
+          "num_comments": 88,
+          "created_utc": 1795601000,
+          "is_self": false,
+          "post_hint": "image"
+        }
+      },
+      { "kind": "t3", "data": { "id": "broken" } }
+    ]
+  }
+}

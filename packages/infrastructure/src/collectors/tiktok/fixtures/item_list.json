@@ -1,0 +1,22 @@
+{
+  "_note": "Hand-built from TikTok's documented web API shape. Not captured from live traffic. Verify with pnpm smoke:tiktok.",
+  "itemList": [
+    {
+      "id": "7301000000000000001",
+      "desc": "3 mistakes I made building my first AI agent #buildinpublic",
+      "createTime": 1795500000,
+      "author": { "uniqueId": "agent.builder" },
+      "authorStats": { "followerCount": 12400 },
+      "stats": { "playCount": 884000, "diggCount": 61200, "commentCount": 1900, "shareCount": 4300, "collectCount": 9800 }
+    },
+    {
+      "id": "7301000000000000002",
+      "desc": "POV: you automate your whole inbox",
+      "createTime": 1795510000,
+      "author": { "uniqueId": "solo.stack" },
+      "authorStats": { "followerCount": 800 },
+      "stats": { "playCount": 120000, "diggCount": 15000, "commentCount": 220, "shareCount": 900, "collectCount": 3000 }
+    },
+    { "id": "7301000000000000003", "stats": {}, "author": {} }
+  ]
+}
