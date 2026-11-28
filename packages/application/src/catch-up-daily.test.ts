@@ -117,4 +117,30 @@ describe("CatchUpDaily", () => {
     await useCase.execute();
     expect(calls).toEqual(["build"]);
   });
+
+  it("can start collecting before the build is due, then builds once it is", async () => {
+    const tasks = new InMemoryTasks();
+    const runs = new InMemoryRuns([]);
+    const calls: string[] = [];
+    const make = (iso: string) =>
+      new CatchUpDaily({
+        tasks, runs, clock: at(iso), timezone: IST,
+        buildAtMinutes: 360, graceMinutes: 0, collectAtMinutes: 300,
+        collect: (p) => {
+          calls.push(`collect:${p}`);
+          const finishedAt = new Date(iso);
+          return runs.record({ platform: p, startedAt: finishedAt, finishedAt, status: "ok", itemCount: 1, invalidCount: 0, error: null });
+        },
+        build: () => { calls.push("build"); return Promise.resolve(); },
+      });
+
+    expect((await make("2026-11-27T22:50:00Z").execute()).ran).toBe(false); // 04:20 IST
+    const early = await make("2026-11-27T23:35:00Z").execute(); // 05:05 IST
+    expect(early.collected).toHaveLength(PLATFORMS.length);
+    expect(calls).not.toContain("build");
+
+    calls.length = 0;
+    await make("2026-11-28T00:30:00Z").execute(); // 06:00 IST, collection already ran
+    expect(calls).toEqual(["build"]);
+  });
 });

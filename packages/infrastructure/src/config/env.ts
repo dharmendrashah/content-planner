@@ -15,6 +15,7 @@ const EnvSchema = z
     REDDIT_CLIENT_SECRET: z.string().min(1).optional(),
     SCRAPLING_STATE_DIR: z.string().min(1).default("/app/state"),
     SCHEDULE_TZ: z.string().min(1).default("UTC"),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(10),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   })
   .refine((env) => (env.REDDIT_CLIENT_ID === undefined) === (env.REDDIT_CLIENT_SECRET === undefined), {

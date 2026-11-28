@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localDate, localMinutes } from "./index";
+import { localDate, localMinutes, localWeekday } from "./index";
 
 describe("local time", () => {
   it("uses the calendar date in the given timezone, not UTC", () => {
@@ -11,5 +11,9 @@ describe("local time", () => {
     expect(localMinutes(new Date("2026-11-28T00:30:00Z"), "Asia/Kolkata")).toBe(6 * 60);
     expect(localMinutes(new Date("2026-11-28T00:00:00Z"), "UTC")).toBe(0);
     expect(localMinutes(new Date("2026-11-28T18:30:00Z"), "Asia/Kolkata")).toBe(0);
+  });
+  it("gives the local weekday, 0 for Sunday", () => {
+    expect(localWeekday(new Date("2026-11-28T18:30:00Z"), "Asia/Kolkata")).toBe(0); // Sunday 00:00 IST
+    expect(localWeekday(new Date("2026-11-28T18:30:00Z"), "UTC")).toBe(6);
   });
 });

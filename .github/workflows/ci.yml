@@ -33,3 +33,42 @@ jobs:
       - run: docker build -f docker/Dockerfile.app --target web -t daybook-web .
       - run: sh docker/check-web-image.sh daybook-web
       - run: docker build -f docker/Dockerfile.app --target worker -t daybook-worker .
+
+  functions:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@12.10.1
+      # A flat node_modules, so the Cloud Function upload has no symlinks to lose.
+      - run: 'echo "nodeLinker: hoisted" >> pnpm-workspace.yaml'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @planner/web build
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          SCRAPLING_MCP_AUTH_TOKEN: ci
+          GOOGLE_GENERATIVE_AI_API_KEY: ci
+          ADMIN_PASSWORD: ci-password
+          SESSION_SECRET: 0123456789abcdef0123456789abcdef
+      - run: sh scripts/functions/build-web.sh
+      - run: node scripts/functions/build-worker.mjs
+      - name: The packaged web function starts and serves the login page
+        run: |
+          cd dist/web-fn
+          npm install --omit=dev --silent
+          ADMIN_PASSWORD=ci-password SESSION_SECRET=0123456789abcdef0123456789abcdef DATABASE_URL=postgres://x:x@127.0.0.1:1/x \
+            SCRAPLING_MCP_AUTH_TOKEN=x GOOGLE_GENERATIVE_AI_API_KEY=x npx functions-framework --target=web --port=8081 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8081/login && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/login)" = 200
+      - name: The packaged worker function registers its handler
+        run: |
+          cd dist/worker-fn
+          npm install --omit=dev --silent
+          DATABASE_URL=postgres://x:x@127.0.0.1:1/x SCRAPLING_MCP_AUTH_TOKEN=x GOOGLE_GENERATIVE_AI_API_KEY=x EMBEDDING_PROVIDER=gemini \
+            npx functions-framework --target=tick --port=8082 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8082/ && break; sleep 1; done
+          # With no database the handler answers 500 with a JSON error, which proves it loaded and ran.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/)" = 500

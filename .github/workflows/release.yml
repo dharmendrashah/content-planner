@@ -1,0 +1,44 @@
+name: release
+
+# Push a tag such as v1.2.0 to publish a GitHub release with the deployable bundles.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@12.10.1
+      - run: 'echo "nodeLinker: hoisted" >> pnpm-workspace.yaml'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - name: Build the bundles
+        run: |
+          pnpm --filter @planner/web build
+          sh scripts/functions/build-web.sh
+          node scripts/functions/build-worker.mjs
+          (cd dist/web-fn && zip -qr ../daybook-web-function.zip .)
+          (cd dist/worker-fn && zip -qr ../daybook-worker-function.zip .)
+        env:
+          DATABASE_URL: postgres://build:build@localhost:5432/build
+          SCRAPLING_MCP_AUTH_TOKEN: build
+          GOOGLE_GENERATIVE_AI_API_KEY: build
+          ADMIN_PASSWORD: build-password
+          SESSION_SECRET: 0123456789abcdef0123456789abcdef
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/daybook-web-function.zip dist/daybook-worker-function.zip \
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

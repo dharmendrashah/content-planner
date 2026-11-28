@@ -51,7 +51,7 @@ import { LazyScraper } from "./scrapling/lazy";
 export const systemClock: Clock = { now: () => new Date() };
 
 export const createServices = (env: Env) => {
-  const handle: DbHandle = connect(env.DATABASE_URL);
+  const handle: DbHandle = connect(env.DATABASE_URL, env.DB_POOL_MAX);
   const { db } = handle;
   const clock = systemClock;
 

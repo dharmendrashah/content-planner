@@ -9,7 +9,8 @@
   "dependencies": {
     "@planner/application": "workspace:*",
     "@planner/domain": "workspace:*",
-    "@planner/infrastructure": "workspace:*"
+    "@planner/infrastructure": "workspace:*",
+    "@google-cloud/functions-framework": "^4.0.0"
   },
   "devDependencies": {
     "tsx": "^4.23.15"

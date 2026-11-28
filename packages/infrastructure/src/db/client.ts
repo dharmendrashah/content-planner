@@ -10,7 +10,7 @@ export interface DbHandle {
   close(): Promise<void>;
 }
 
-export const connect = (connectionString: string): DbHandle => {
-  const pool = new pg.Pool({ connectionString, max: 10 });
+export const connect = (connectionString: string, max = 10): DbHandle => {
+  const pool = new pg.Pool({ connectionString, max });
   return { db: drizzle(pool, { schema }), pool, close: () => pool.end() };
 };

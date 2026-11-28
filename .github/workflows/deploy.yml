@@ -1,0 +1,91 @@
+name: deploy
+
+# Runs after CI passes on main, and can be started by hand.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.web_url }}
+    env:
+      CLOUDSQL_CONNECTION: ${{ vars.CLOUDSQL_CONNECTION }}
+      SECRETS_PRESENT: ${{ vars.SECRETS_PRESENT }}
+      PROJECT: ${{ vars.GCP_PROJECT }}
+      REGION: ${{ vars.GCP_REGION }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
+      EMBEDDING_PROVIDER: ${{ vars.EMBEDDING_PROVIDER }}
+      SCHEDULE_TZ: ${{ vars.SCHEDULE_TZ }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@12.10.1
+      - run: 'echo "nodeLinker: hoisted" >> pnpm-workspace.yaml'
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web app
+        run: pnpm --filter @planner/web build
+        env:
+          DATABASE_URL: postgres://build:build@localhost:5432/build
+          SCRAPLING_MCP_AUTH_TOKEN: build
+          GOOGLE_GENERATIVE_AI_API_KEY: build
+          ADMIN_PASSWORD: build-password
+          SESSION_SECRET: 0123456789abcdef0123456789abcdef
+      - run: sh scripts/functions/build-web.sh
+      - run: node scripts/functions/build-worker.mjs
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Apply database migrations
+        run: |
+          curl -sSfo cloud-sql-proxy https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64
+          chmod +x cloud-sql-proxy
+          ./cloud-sql-proxy --address 127.0.0.1 --port 5432 "$CLOUDSQL_CONNECTION" &
+          sleep 6
+          url="$(gcloud secrets versions access latest --secret=DATABASE_URL_PROXY --project="$PROJECT")"
+          echo "::add-mask::$url"
+          DATABASE_URL="$url" pnpm --filter @planner/infrastructure migrate
+
+      - name: Deploy the functions
+        id: deploy
+        run: |
+          sh infra/gcp/deploy.sh | tee deploy.log
+          echo "web_url=$(grep '^WEB_URL=' deploy.log | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
+
+      - name: Check the site is up
+        run: |
+          url="${{ steps.deploy.outputs.web_url }}"
+          for i in $(seq 1 12); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$url/login")"
+            [ "$code" = 200 ] && break
+            sleep 5
+          done
+          test "$code" = 200
+          echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run one worker tick now
+        run: gcloud scheduler jobs run daybook-tick --location="$REGION" --project="$PROJECT"

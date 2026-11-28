@@ -12,6 +12,8 @@ export interface CatchUpDeps {
   readonly buildAtMinutes?: number;
   /** How long after that the scheduled jobs get to run before this steps in. */
   readonly graceMinutes?: number;
+  /** Local time collecting may start, in minutes after midnight. Defaults to the moment the build is due. */
+  readonly collectAtMinutes?: number;
   /** A platform whose last collection is older than this is collected again. */
   readonly staleHours?: number;
 }
@@ -39,8 +41,10 @@ export class CatchUpDaily {
     try {
       const { clock, timezone } = this.deps;
       const now = clock.now();
-      const due = (this.deps.buildAtMinutes ?? 360) + (this.deps.graceMinutes ?? 20);
-      if (localMinutes(now, timezone) < due) return NOTHING;
+      const minutes = localMinutes(now, timezone);
+      const buildDue = (this.deps.buildAtMinutes ?? 360) + (this.deps.graceMinutes ?? 20);
+      const collectDue = Math.min(this.deps.collectAtMinutes ?? buildDue, buildDue);
+      if (minutes < collectDue) return NOTHING;
       if ((await this.deps.tasks.listByDate(localDate(now, timezone))).length > 0) return NOTHING;
 
       const cutoff = now.getTime() - (this.deps.staleHours ?? 20) * 3_600_000;
@@ -57,6 +61,7 @@ export class CatchUpDaily {
           failed.push(platform);
         }
       }
+      if (minutes < buildDue) return { ran: collected.length + failed.length > 0, collected, failed };
       await this.deps.build();
       return { ran: true, collected, failed };
     } finally {

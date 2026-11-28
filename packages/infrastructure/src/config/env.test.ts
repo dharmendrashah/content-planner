@@ -50,4 +50,10 @@ describe("parseEnv", () => {
   it("rejects an unknown embedding provider", () => {
     expect(() => parseEnv({ ...base, EMBEDDING_PROVIDER: "cohere" })).toThrow(/EMBEDDING_PROVIDER/);
   });
+
+  it("keeps the database pool small when asked, and rejects nonsense", () => {
+    expect(parseEnv({ ...base, DB_POOL_MAX: "3" }).DB_POOL_MAX).toBe(3);
+    expect(parseEnv(base).DB_POOL_MAX).toBe(10);
+    expect(() => parseEnv({ ...base, DB_POOL_MAX: "0" })).toThrow(/DB_POOL_MAX/);
+  });
 });

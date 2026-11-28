@@ -22,3 +22,9 @@ export const localMinutes = (now: Date, timeZone: string): number => {
   const p = parts(now, timeZone);
   return Number(p["hour"]) * 60 + Number(p["minute"]);
 };
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** Day of the week at this instant in the given timezone, 0 for Sunday. */
+export const localWeekday = (now: Date, timeZone: string): number =>
+  WEEKDAYS.indexOf(new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(now) as (typeof WEEKDAYS)[number]);
