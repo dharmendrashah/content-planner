@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { loadAdmin, loadHealth, loadMe, loadNiche, loadPerformance, loadPlaybook, loadToday } from "@/app/data";
+import { loadAdmin, loadMcp, loadHealth, loadMe, loadNiche, loadPerformance, loadPlaybook, loadToday } from "@/app/data";
 
 export const todayLoader = ({ request }: LoaderFunctionArgs) => {
   const params = new URL(request.url).searchParams;
@@ -18,3 +18,4 @@ export const meLoader = async () => {
   return await new Promise<never>(() => undefined);
 };
 export const adminLoader = () => loadAdmin();
+export const mcpLoader = () => loadMcp();

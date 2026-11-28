@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
+  ApiTokenLimitError,
+  InvalidTokenNameError,
   InvalidPostUrlError,
   InvalidTaskStateError,
   NoApprovedNicheError,
@@ -37,6 +39,8 @@ const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
 };
 
 const KNOWN_ERRORS = [
+  ApiTokenLimitError,
+  InvalidTokenNameError,
   InvalidPostUrlError,
   InvalidTaskStateError,
   NoApprovedNicheError,
@@ -210,4 +214,24 @@ export async function setUserStatusAction(data: FormData): Promise<void> {
   if (!user || user.role === "admin") return;
   await users.update(target, { status });
   revalidatePath("/admin");
+}
+
+export interface TokenState extends ActionState {
+  /** The new token, shown once. It cannot be read back later. */
+  readonly token?: string;
+}
+
+export async function createTokenAction(_prev: TokenState, data: FormData): Promise<TokenState> {
+  const { user } = await requireSession();
+  try {
+    const { token } = await getServices().apiTokens.issue(user.id, text(data, "name"));
+    return { token };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+export async function revokeTokenAction(data: FormData): Promise<void> {
+  const { user } = await requireSession();
+  await getServices().apiTokens.revoke(user.id, text(data, "id"));
 }

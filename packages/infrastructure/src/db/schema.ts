@@ -191,3 +191,19 @@ export const outcomes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.taskId, t.horizon] })],
 );
+
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: id(),
+    userId: userId(),
+    name: text("name").notNull(),
+    /** SHA-256 of the token. The token itself is shown once and never stored. */
+    tokenHash: text("token_hash").notNull(),
+    prefix: text("prefix").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("api_tokens_hash_idx").on(t.tokenHash), index("api_tokens_user_idx").on(t.userId)],
+);

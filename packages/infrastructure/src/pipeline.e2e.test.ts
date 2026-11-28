@@ -224,3 +224,95 @@ describe("full pipeline against a real database", () => {
     expect(tomorrow.sourcePostId).not.toBe(task.sourcePostId);
   });
 });
+
+describe("two people running the pipeline on one database", () => {
+  it("each collect into their own pool from the same posts, each get their own task, and neither sees the other's post", async () => {
+    const { db } = database;
+    const clock = new MutableClock(new Date("2026-11-27T06:00:00Z"));
+    const listingBody = JSON.stringify(
+      JSON.parse(JSON.stringify(listing).replaceAll("1795600000", String(Math.floor(clock.current.getTime() / 1000) - 86_400))),
+    );
+    const brief = {
+      hook: "Rough drafts beat polished silence",
+      structure: [
+        { beat: "Claim", note: "Open on the outcome" },
+        { beat: "Proof", note: "Add one real figure" },
+      ],
+      whatToChange: ["Use your own numbers"],
+      caption: "Publish the draft.",
+      suggestedPostTime: "Tue 09:00",
+      metricToWatch: "comments",
+      inspiration: { url: "https://placeholder.example", authorHandle: "placeholder" },
+    };
+    const gradeAll = (prompt: string): Json => ({
+      posts: [...prompt.matchAll(/<post id="([^"]+)"/g)].map((m, i) => ({ id: m[1] ?? "", nicheFit: 9 - i, hookStrength: 8, recreatability: 8, freshness: 7, hookType: "contrarian", format: "text", topic: "shipping" })),
+    });
+
+    const wire = async (email: string, description: string) => {
+      const uid = await createTestUser(db, email);
+      const posts = new DrizzlePostRepository(db, uid);
+      const snapshots = new DrizzleSnapshotRepository(db);
+      const analyses = new DrizzleAnalysisRepository(db, uid);
+      const niche = new DrizzleNicheRepository(db, uid);
+      const runs = new DrizzleCollectorRunRepository(db, clock, uid);
+      const tasks = new DrizzleTaskRepository(db, uid);
+      await niche.save({ description, keywords: ["k"], hashtags: [], subreddits: ["SaaS"], seedAccounts: [], audience: "a", voiceNotes: "v" }, true);
+      const collect = new CollectPosts({
+        collectors: [new RedditCollector(new FakeScraper({ http: { status: 200, body: listingBody } }))],
+        posts,
+        snapshots,
+        runs,
+        niche,
+        embedder,
+        clock,
+      });
+      // A spare brief, in case the first is rejected for sitting too close to the source post it drew on.
+      const llm = scriptedLlm([gradeAll, () => brief, () => brief]);
+      const build = new BuildDailyTask({
+        tasks,
+        runs,
+        niche,
+        playbooks: new DrizzlePlaybookRepository(db, uid),
+        ranker: new RankPosts({ posts, analyses, niche, llm, clock }),
+        enricher: new ScraplingEnricher(new FakeScraper({ http: { status: 200, body: "<html>" } })),
+        llm,
+        rng: createRng(7),
+        clock,
+        explorationFloor: 0,
+      });
+      return { uid, posts, snapshots, runs, tasks, collect, build };
+    };
+
+    const alice = await wire("alice@example.com", "AI for solo founders");
+    const bob = await wire("bob@example.com", "Gardening for beginners");
+
+    await alice.collect.execute();
+    await bob.collect.execute();
+    // The same two posts are stored once and sit in both pools.
+    const both = await db.execute<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM user_posts a JOIN user_posts b ON a.post_id = b.post_id WHERE a.user_id = ${alice.uid} AND b.user_id = ${bob.uid}`,
+    );
+    expect(Number(both.rows[0]?.n)).toBe(2);
+    expect(await alice.posts.listCollectedSince(new Date("2026-01-01T00:00:00Z"))).toHaveLength(2);
+
+    const aliceDay = await alice.build.execute();
+    const bobDay = await bob.build.execute();
+    expect(aliceDay.tasks.map((t) => t.platform)).toEqual(["reddit"]);
+    expect(bobDay.tasks.map((t) => t.platform)).toEqual(["reddit"]);
+    const [aliceTask, bobTask] = [aliceDay.tasks[0], bobDay.tasks[0]];
+    expect(aliceTask?.id).not.toBe(bobTask?.id);
+    expect(await alice.tasks.findById(bobTask?.id ?? "")).toBeNull();
+    expect(await bob.tasks.findById(aliceTask?.id ?? "")).toBeNull();
+    expect((await alice.tasks.listByDate("2026-11-27")).map((t) => t.id)).toEqual([aliceTask?.id]);
+
+    // Alice posts. Bob's pool, tasks and spend are untouched.
+    const own = await alice.posts.upsert({ platform: "reddit", source: "own", externalId: "alice-own", url: "https://www.reddit.com/r/SaaS/comments/alice/p/", authorHandle: "alice", text: "mine", mediaType: "text", postedAt: clock.current, metrics: {} }, null);
+    await alice.tasks.markPosted(aliceTask?.id ?? "", own.id);
+    expect((await alice.tasks.findById(aliceTask?.id ?? ""))?.status).toBe("posted");
+    expect((await bob.tasks.findById(bobTask?.id ?? ""))?.status).toBe("pending");
+    expect(await bob.posts.listRecentOwn(10)).toEqual([]);
+    expect(await bob.posts.findById(own.id)).toBeNull();
+    const since = new Date(clock.current.getTime() - 86_400_000);
+    expect(await alice.runs.spentSince(since)).toBe(0);
+  });
+});

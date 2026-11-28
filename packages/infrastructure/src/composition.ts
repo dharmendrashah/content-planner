@@ -8,6 +8,7 @@ import {
   LlmJudge,
   GenerateSamples,
   GradedRankPosts,
+  ManageApiTokens,
   SignInUser,
   JudgedSampleReviewer,
   PostGrader,
@@ -34,6 +35,7 @@ import { XCollector } from "./collectors/x/collector";
 import type { Env } from "./config/env";
 import { connect, type DbHandle } from "./db/client";
 import {
+  DrizzleApiTokenRepository,
   DrizzleAnalysisRepository,
   DrizzleCollectorRunRepository,
   DrizzleLearningRepository,
@@ -68,6 +70,8 @@ export const createServices = (env: Env) => {
     maxUsers: env.MAX_USERS,
     clock,
   });
+
+  const apiTokens = new ManageApiTokens({ tokens: new DrizzleApiTokenRepository(db), clock, maxPerUser: 5 });
 
   const scraper = new LazyScraper(env.SCRAPLING_MCP_URL, env.SCRAPLING_MCP_AUTH_TOKEN);
   const embedder = createEmbedder(env);
@@ -177,7 +181,7 @@ export const createServices = (env: Env) => {
     return built;
   };
 
-  return { handle, clock, users, signIn, forUser, close: () => handle.close() };
+  return { handle, clock, users, signIn, apiTokens, forUser, close: () => handle.close() };
 };
 
 export type Services = ReturnType<typeof createServices>;

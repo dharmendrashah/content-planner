@@ -3,9 +3,7 @@ import { collectNowAction } from "@/app/actions";
 import type { loadHealth } from "@/app/data";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Info } from "lucide-react";
 import { StatCard, StatGrid } from "@/components/stat-card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,7 +12,7 @@ import { PLATFORM_LABEL, timeAgo } from "@/lib/format";
 
 const STATUS: Record<string, { label: string; tone: "default" | "secondary" | "destructive" | "outline"; help: string }> = {
   ok: { label: "Healthy", tone: "default", help: "Collected fresh posts." },
-  needs_login: { label: "Needs login", tone: "destructive", help: "The saved session expired. Import new cookies below." },
+  needs_login: { label: "Needs login", tone: "destructive", help: "The saved session expired." },
   rate_limited: { label: "Rate limited", tone: "secondary", help: "The platform is throttling this server. It retries on the next run." },
   layout_changed: { label: "Layout changed", tone: "destructive", help: "The page changed shape and posts failed validation. A collector update is needed." },
   failed: { label: "Failed", tone: "destructive", help: "See the error. Check the worker logs." },
@@ -96,19 +94,6 @@ export function HealthPage() {
           </Table>
         </CardContent>
       </Card>
-
-      <Alert>
-        <Info />
-        <AlertTitle>Logging in to X, Instagram, LinkedIn and TikTok</AlertTitle>
-        <AlertDescription className="space-y-3">
-          <p>
-            Only needed when collecting with Scrapling instead of Mindcase. Use a separate account so a ban never touches your real ones. Log in once in a
-            browser, export the session as a Playwright storage-state file, then copy it into the Scrapling container:
-          </p>
-          <pre className="bg-muted overflow-x-auto rounded-md border p-3 font-mono text-xs">{"docker compose cp x.json scrapling-mcp:/app/state/x.json"}</pre>
-          <p>Name the file after the platform: x.json, instagram.json, linkedin.json or tiktok.json. Reddit needs no login.</p>
-        </AlertDescription>
-      </Alert>
     </>
   );
 }

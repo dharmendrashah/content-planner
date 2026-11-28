@@ -4,6 +4,7 @@ import type { NicheProfile, Post } from "@planner/domain";
 import { createTestUser, startTestDatabase, type TestDatabase } from "../testing";
 import {
   DrizzleAnalysisRepository,
+  DrizzleApiTokenRepository,
   DrizzleCollectorRunRepository,
   DrizzleLearningRepository,
   DrizzleNicheRepository,
@@ -26,7 +27,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await database.db.execute(
-    sql`TRUNCATE users, posts, niche_profiles, collector_runs, playbooks, tasks, post_metric_snapshots, post_analyses, task_outcomes CASCADE`,
+    sql`TRUNCATE users, api_tokens, posts, niche_profiles, collector_runs, playbooks, tasks, post_metric_snapshots, post_analyses, task_outcomes CASCADE`,
   );
   alice = await createTestUser(database.db, "alice@example.com");
   bob = await createTestUser(database.db, "bob@example.com");
@@ -190,5 +191,31 @@ describe("DrizzleUserRepository", () => {
     await repo.create({ email: "d@example.com", name: null, role: "user", status: "active", authentikId: "sub-d" });
     await expect(repo.create({ email: "d@example.com", name: null, role: "user", status: "active", authentikId: "sub-x" })).rejects.toThrow();
     await expect(repo.create({ email: "e@example.com", name: null, role: "user", status: "active", authentikId: "sub-d" })).rejects.toThrow();
+  });
+});
+
+describe("DrizzleApiTokenRepository", () => {
+  it("finds a token's owner until it is revoked, and only its owner can revoke it", async () => {
+    const repo = new DrizzleApiTokenRepository(database.db);
+    const made = await repo.create({ userId: alice, name: "laptop", hash: "h1", prefix: "dbk_abcd" });
+    await repo.create({ userId: bob, name: "other", hash: "h2", prefix: "dbk_wxyz" });
+    expect(await repo.findOwner("h1")).toEqual({ tokenId: made.id, userId: alice });
+    expect(await repo.findOwner("nope")).toBeNull();
+    expect((await repo.listForUser(alice)).map((t) => t.name)).toEqual(["laptop"]);
+
+    expect(await repo.revoke(bob, made.id)).toBe(false);
+    expect(await repo.findOwner("h1")).not.toBeNull();
+    expect(await repo.revoke(alice, made.id)).toBe(true);
+    expect(await repo.revoke(alice, made.id)).toBe(false);
+    expect(await repo.findOwner("h1")).toBeNull();
+    expect(await repo.listForUser(alice)).toEqual([]);
+  });
+
+  it("records when a token was used, and refuses a repeated hash", async () => {
+    const repo = new DrizzleApiTokenRepository(database.db);
+    const made = await repo.create({ userId: alice, name: "a", hash: "same", prefix: "dbk_aaaa" });
+    await repo.markUsed(made.id, now);
+    expect((await repo.listForUser(alice))[0]?.lastUsedAt).toEqual(now);
+    await expect(repo.create({ userId: bob, name: "b", hash: "same", prefix: "dbk_bbbb" })).rejects.toThrow();
   });
 });

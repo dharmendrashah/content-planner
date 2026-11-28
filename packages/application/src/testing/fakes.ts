@@ -1,4 +1,5 @@
 import { cosine, type ArmStats, type Horizon, type Metrics, type NicheProfile, type OutcomeRow, type Platform, type Post, type Sample, type Task, type TaskStatus, type User, type UserStatus } from "@planner/domain";
+import type { ApiToken, ApiTokenRepository } from "../api-tokens";
 import type {
   AnalysisRepository,
   Clock,
@@ -367,5 +368,34 @@ export class InMemoryUsers implements UserRepository {
   }
   list(): Promise<User[]> {
     return Promise.resolve([...this.users]);
+  }
+}
+
+export class InMemoryApiTokens implements ApiTokenRepository {
+  readonly rows: { id: string; userId: string; name: string; hash: string; prefix: string; createdAt: Date; lastUsedAt: Date | null; revoked: boolean }[] = [];
+  private view(r: (typeof this.rows)[number]): ApiToken {
+    return { id: r.id, name: r.name, prefix: r.prefix, createdAt: r.createdAt, lastUsedAt: r.lastUsedAt };
+  }
+  create(input: { userId: string; name: string; hash: string; prefix: string }): Promise<ApiToken> {
+    const row = { ...input, id: `tok-${this.rows.length + 1}`, createdAt: new Date(0), lastUsedAt: null, revoked: false };
+    this.rows.push(row);
+    return Promise.resolve(this.view(row));
+  }
+  findOwner(hash: string): Promise<{ tokenId: string; userId: string } | null> {
+    const row = this.rows.find((r) => r.hash === hash && !r.revoked);
+    return Promise.resolve(row ? { tokenId: row.id, userId: row.userId } : null);
+  }
+  markUsed(tokenId: string, at: Date): Promise<void> {
+    const row = this.rows.find((r) => r.id === tokenId);
+    if (row) row.lastUsedAt = at;
+    return Promise.resolve();
+  }
+  listForUser(userId: string): Promise<ApiToken[]> {
+    return Promise.resolve(this.rows.filter((r) => r.userId === userId && !r.revoked).map((r) => this.view(r)));
+  }
+  revoke(userId: string, tokenId: string): Promise<boolean> {
+    const row = this.rows.find((r) => r.id === tokenId && r.userId === userId && !r.revoked);
+    if (row) row.revoked = true;
+    return Promise.resolve(row !== undefined);
   }
 }

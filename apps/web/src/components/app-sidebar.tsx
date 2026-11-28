@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
-import { BookOpen, CalendarCheck, ChartColumn, HeartPulse, LogOut, NotebookPen, ShieldCheck, Sparkles, Target } from "lucide-react";
+import { BookOpen, CalendarCheck, ChartColumn, HeartPulse, LogOut, NotebookPen, Plug, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { NavMain, type NavItem } from "@/components/nav-main";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
@@ -18,6 +18,8 @@ const LEARN: readonly NavItem[] = [
   { title: "Playbook", url: "/playbook", icon: BookOpen },
   { title: "Health", url: "/health", icon: HeartPulse },
 ];
+
+const CONNECT: readonly NavItem[] = [{ title: "MCP", url: "/mcp", icon: Plug }];
 
 const ADMIN: readonly NavItem[] = [{ title: "Users", url: "/admin", icon: ShieldCheck }];
 
@@ -45,6 +47,7 @@ export function AppSidebar({ me, ...props }: ComponentProps<typeof Sidebar> & { 
       <SidebarContent>
         <NavMain label="Work" items={WORK} />
         <NavMain label="Learn" items={LEARN} />
+        <NavMain label="Connect" items={CONNECT} />
         {me.role === "admin" ? <NavMain label="Admin" items={ADMIN} /> : null}
       </SidebarContent>
       <SidebarFooter>

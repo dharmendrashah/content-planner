@@ -11,6 +11,7 @@ const TITLES: readonly (readonly [string, string])[] = [
   ["/performance", "Performance"],
   ["/playbook", "Playbook"],
   ["/health", "Health"],
+  ["/mcp", "Connect an assistant"],
   ["/admin", "Users"],
 ];
 

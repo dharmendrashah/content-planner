@@ -3,17 +3,16 @@
 import { buildRecreationPrompt } from "@planner/application";
 import { PLATFORMS, PlatformSchema } from "@planner/domain";
 import type { SelectedTask, TodayData } from "@/lib/data-types";
+import { todayIn } from "@/lib/today";
 import { findSession, requireSession } from "@/lib/current-user";
+import { TOOLS } from "@/lib/mcp/tools";
 import { getServices } from "@/lib/services";
-
-const todayLocal = (timeZone: string): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 /** Everything the Today page needs for one day, and for the platform picked within it. */
 export async function loadToday(params: { date?: string; platform?: string }): Promise<TodayData> {
   const { user, services } = await requireSession();
   const { repositories } = services;
-  const today = todayLocal(user.timezone);
+  const today = todayIn(user.timezone);
   const viewDate = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : today;
   const [dayTasks, history, runs] = await Promise.all([repositories.tasks.listByDate(viewDate), repositories.tasks.listRecent(200), repositories.runs.latest()]);
   const tasks = [...dayTasks].sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
@@ -109,5 +108,16 @@ export async function loadAdmin() {
     totalSpentInr: await services.repositories.runs.spentSinceAllUsers(since),
     globalBudgetInr: Number(process.env["GLOBAL_DAILY_BUDGET_INR"] ?? 150),
     maxUsers: Number(process.env["MAX_USERS"] ?? 10),
+  };
+}
+
+/** The MCP page: the address to connect to, the person's live tokens, and what each tool does. */
+export async function loadMcp() {
+  const { user } = await requireSession();
+  const root = getServices();
+  return {
+    endpoint: new URL("/api/mcp", process.env["PUBLIC_URL"] ?? "http://localhost:3000").toString(),
+    tokens: await root.apiTokens.list(user.id),
+    tools: TOOLS.map((t) => ({ name: t.name, description: t.description, readOnly: t.readOnly })),
   };
 }
