@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { BookOpen, CalendarCheck, ChartColumn, HeartPulse, LogOut, NotebookPen, Sparkles, Target } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { NavMain, type NavItem } from "@/components/nav-main";
@@ -26,7 +26,7 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <Link href="/">
+              <Link to="/">
                 <NotebookPen className="size-5!" />
                 <span className="text-base font-semibold">Daybook</span>
               </Link>

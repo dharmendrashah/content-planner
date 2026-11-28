@@ -1,5 +1,5 @@
 import { google } from "@ai-sdk/google";
-import { createTextStreamResponse, stepCountIs, streamText, tool, toTextStream, type ModelMessage } from "ai";
+import { convertToModelMessages, createUIMessageStreamResponse, safeValidateUIMessages, stepCountIs, streamText, tool, toUIMessageStream } from "ai";
 import { PlatformSchema } from "@planner/domain";
 import { z } from "zod";
 import { generateSystemPrompt } from "@openuidev/lang-core";
@@ -9,9 +9,7 @@ import { getServices } from "@/lib/services";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const BodySchema = z.object({
-  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20_000) })).min(1).max(40),
-});
+const MAX_MESSAGES = 40;
 
 const SYSTEM = generateSystemPrompt({
   library: librarySpec,
@@ -26,41 +24,57 @@ const SYSTEM = generateSystemPrompt({
   },
 });
 
-export async function POST(request: Request): Promise<Response> {
-  const parsed = BodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Send { messages: [{ role, content }] }." }, { status: 400 });
-
+const createTools = () => {
   const { agentTools } = getServices();
+  return {
+    findSimilarPosts: tool({
+      description: "Find collected posts whose text is closest in meaning to the given text.",
+      inputSchema: z.object({ text: z.string().min(3), platform: PlatformSchema.optional(), limit: z.number().int().min(1).max(10).optional() }),
+      execute: (input) =>
+        agentTools.findSimilarPosts({ text: input.text, ...(input.platform ? { platform: input.platform } : {}), ...(input.limit ? { limit: input.limit } : {}) }),
+    }),
+    getTrending: tool({
+      description: "List the posts doing best this week on one platform, ranked.",
+      inputSchema: z.object({ platform: PlatformSchema, limit: z.number().int().min(1).max(10).optional() }),
+      execute: (input) => agentTools.getTrending({ platform: input.platform, ...(input.limit ? { limit: input.limit } : {}) }),
+    }),
+    getOutcomes: tool({
+      description: "How the creator's own posts performed. lift is a log ratio against their median; exp(lift) is the multiple.",
+      inputSchema: z.object({ sinceDays: z.number().int().min(1).max(365).optional() }),
+      execute: (input) => agentTools.getOutcomes({ ...(input.sinceDays ? { sinceDays: input.sinceDays } : {}) }),
+    }),
+    getPlaybook: tool({
+      description: "The current playbook of rules learned from the creator's results.",
+      inputSchema: z.object({}),
+      execute: () => agentTools.getPlaybook(),
+    }),
+  };
+};
+
+export async function POST(request: Request): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as { messages?: unknown } | null;
+  const tools = createTools();
+  const validated = await safeValidateUIMessages({ messages: body?.messages });
+  if (!validated.success || validated.data.length === 0 || validated.data.length > MAX_MESSAGES) {
+    return Response.json({ error: "Send { messages: UIMessage[] } with between 1 and 40 messages." }, { status: 400 });
+  }
+  const messages = validated.data;
 
   const result = streamText({
     model: google(process.env["LLM_MODEL"] ?? "gemini-3.5-flash"),
     instructions: SYSTEM,
-    messages: parsed.data.messages satisfies ModelMessage[],
+    messages: await convertToModelMessages(messages, { tools }),
     abortSignal: request.signal,
     stopWhen: stepCountIs(6),
-    tools: {
-      findSimilarPosts: tool({
-        description: "Find collected posts whose text is closest in meaning to the given text.",
-        inputSchema: z.object({ text: z.string().min(3), platform: PlatformSchema.optional(), limit: z.number().int().min(1).max(10).optional() }),
-        execute: (input) => agentTools.findSimilarPosts({ text: input.text, ...(input.platform ? { platform: input.platform } : {}), ...(input.limit ? { limit: input.limit } : {}) }),
-      }),
-      getTrending: tool({
-        description: "List the posts doing best this week on one platform, ranked.",
-        inputSchema: z.object({ platform: PlatformSchema, limit: z.number().int().min(1).max(10).optional() }),
-        execute: (input) => agentTools.getTrending({ platform: input.platform, ...(input.limit ? { limit: input.limit } : {}) }),
-      }),
-      getOutcomes: tool({
-        description: "How the creator's own posts performed. lift is a log ratio against their median; exp(lift) is the multiple.",
-        inputSchema: z.object({ sinceDays: z.number().int().min(1).max(365).optional() }),
-        execute: (input) => agentTools.getOutcomes({ ...(input.sinceDays ? { sinceDays: input.sinceDays } : {}) }),
-      }),
-      getPlaybook: tool({
-        description: "The current playbook of rules learned from the creator's results.",
-        inputSchema: z.object({}),
-        execute: () => agentTools.getPlaybook(),
-      }),
-    },
+    tools,
   });
 
-  return createTextStreamResponse({ stream: toTextStream({ stream: result.stream }) });
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({
+      stream: result.stream,
+      originalMessages: messages,
+      sendReasoning: true,
+      onError: () => "The assistant could not answer. Try again.",
+    }),
+  });
 }

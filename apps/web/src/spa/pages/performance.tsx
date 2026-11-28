@@ -1,4 +1,6 @@
+import { useLoaderData } from "react-router";
 import { PLATFORMS } from "@planner/domain";
+import type { loadPerformance } from "@/app/data";
 import { LiftChart } from "@/components/lift-chart";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
@@ -6,15 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { describeLift, formatLabel, liftToMultiple, longDate, PLATFORM_LABEL } from "@/lib/format";
-import { getServices } from "@/lib/services";
-
-export const dynamic = "force-dynamic";
 
 const HORIZONS = ["1h", "24h", "72h", "7d"];
 
-export default async function PerformancePage() {
-  const { repositories } = getServices();
-  const [outcomes, arms] = await Promise.all([repositories.learning.recentOutcomes(60), repositories.tasks.armStats()]);
+export function PerformancePage() {
+  const { outcomes, arms } = useLoaderData<Awaited<ReturnType<typeof loadPerformance>>>();
 
   const latest = new Map<string, (typeof outcomes)[number]>();
   for (const o of outcomes) {

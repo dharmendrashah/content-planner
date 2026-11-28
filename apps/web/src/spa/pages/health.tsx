@@ -1,4 +1,7 @@
+import { useLoaderData } from "react-router";
 import { collectNowAction } from "@/app/actions";
+import type { loadHealth } from "@/app/data";
+import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Info } from "lucide-react";
 import { StatCard, StatGrid } from "@/components/stat-card";
@@ -8,9 +11,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLATFORMS, type Platform } from "@planner/domain";
 import { PLATFORM_LABEL, timeAgo } from "@/lib/format";
-import { getServices } from "@/lib/services";
-
-export const dynamic = "force-dynamic";
 
 const STATUS: Record<string, { label: string; tone: "default" | "secondary" | "destructive" | "outline"; help: string }> = {
   ok: { label: "Healthy", tone: "default", help: "Collected fresh posts." },
@@ -20,8 +20,8 @@ const STATUS: Record<string, { label: string; tone: "default" | "secondary" | "d
   failed: { label: "Failed", tone: "destructive", help: "See the error. Check the worker logs." },
 };
 
-export default async function HealthPage() {
-  const runs = await getServices().repositories.runs.latest();
+export function HealthPage() {
+  const runs = useLoaderData<Awaited<ReturnType<typeof loadHealth>>>();
   const byPlatform = new Map<Platform, (typeof runs)[number]>(runs.map((r) => [r.platform, r]));
   const now = new Date();
 
@@ -77,12 +77,12 @@ export default async function HealthPage() {
                     <TableCell className="text-right tabular-nums">{run?.itemCount ?? "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{run?.invalidCount ?? "—"}</TableCell>
                     <TableCell className="text-right">
-                      <form action={collectNowAction}>
+                      <ActionForm action={collectNowAction}>
                         <input type="hidden" name="platform" value={platform} />
                         <SubmitButton variant="outline" size="sm" pendingLabel="Collecting…">
                           Run now
                         </SubmitButton>
-                      </form>
+                      </ActionForm>
                     </TableCell>
                   </TableRow>
                 );

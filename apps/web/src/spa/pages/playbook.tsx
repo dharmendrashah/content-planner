@@ -1,15 +1,15 @@
+import { useLoaderData } from "react-router";
 import { activatePlaybookAction, updatePlaybookAction } from "@/app/actions";
+import type { loadPlaybook } from "@/app/data";
+import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { longDate } from "@/lib/format";
-import { getServices } from "@/lib/services";
 
-export const dynamic = "force-dynamic";
-
-export default async function PlaybookPage() {
-  const versions = await getServices().repositories.playbooks.listVersions(12);
+export function PlaybookPage() {
+  const versions = useLoaderData<Awaited<ReturnType<typeof loadPlaybook>>>();
   const active = versions.find((v) => v.active);
 
   return (
@@ -23,11 +23,11 @@ export default async function PlaybookPage() {
               : "Rules learned from your own results."}
           </CardDescription>
           <CardAction>
-            <form action={updatePlaybookAction}>
+            <ActionForm action={updatePlaybookAction}>
               <SubmitButton variant="outline" size="sm" pendingLabel="Reading your results…">
                 Update from results
               </SubmitButton>
-            </form>
+            </ActionForm>
           </CardAction>
         </CardHeader>
         <CardContent>
@@ -69,12 +69,12 @@ export default async function PlaybookPage() {
                   {v.active ? (
                     <Badge>Active</Badge>
                   ) : (
-                    <form action={activatePlaybookAction}>
+                    <ActionForm action={activatePlaybookAction}>
                       <input type="hidden" name="id" value={v.id} />
                       <SubmitButton variant="outline" size="sm" pendingLabel="Restoring…">
                         Restore
                       </SubmitButton>
-                    </form>
+                    </ActionForm>
                   )}
                 </li>
               ))}

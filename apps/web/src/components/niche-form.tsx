@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useServerAction } from "@/components/action-form";
 import {
   type ActionState,
   type NicheDraftState,
@@ -72,7 +73,7 @@ function Field({ label, name, defaultValue }: { label: string; name: string; def
 }
 
 export function ApproveForm({ draft, heading, description }: { draft: NicheDraft; heading: string; description: string }) {
-  const [approveState, approve] = useActionState<ActionState, FormData>(approveNicheAction, {});
+  const [approveState, approve] = useServerAction<ActionState>(approveNicheAction, {});
   return (
     <form action={approve} className="space-y-6">
       <div>

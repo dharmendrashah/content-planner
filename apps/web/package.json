@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/react": "^4.0.188",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@openuidev/lang-core": "^1.2.0",
@@ -18,6 +19,7 @@
     "@planner/application": "workspace:*",
     "@planner/domain": "workspace:*",
     "@planner/infrastructure": "workspace:*",
+    "@shadcn/react": "^0.3.1",
     "ai": "^7.0.183",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -28,6 +30,7 @@
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
     "recharts": "3.8.0",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",

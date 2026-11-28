@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "react-router";
 import { PLATFORMS, type Platform, type Task } from "@planner/domain";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PLATFORM_LABEL } from "@/lib/format";
@@ -22,7 +22,7 @@ export function PlatformTabs({ tasks, selected, today, date }: { tasks: readonly
           const state = taskState(task, today);
           return (
             <TabsTrigger key={platform} value={platform} asChild>
-              <Link href={dayHref(date, today, platform)} className="gap-2">
+              <Link to={dayHref(date, today, platform)} className="gap-2">
                 <span className={cn("size-2 rounded-full", state.dot)} aria-hidden="true" />
                 {PLATFORM_LABEL[platform]}
                 <span className="text-muted-foreground hidden text-xs font-normal sm:inline">{state.label}</span>

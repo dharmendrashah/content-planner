@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, useLocation } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   SidebarGroup,
@@ -19,7 +18,7 @@ export interface NavItem {
 }
 
 export function NavMain({ label, items }: { label: string; items: readonly NavItem[] }) {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
@@ -28,7 +27,7 @@ export function NavMain({ label, items }: { label: string; items: readonly NavIt
           {items.map(({ title, url, icon: Icon }) => (
             <SidebarMenuItem key={url}>
               <SidebarMenuButton asChild tooltip={title} isActive={url === "/" ? pathname === "/" : pathname.startsWith(url)}>
-                <Link href={url}>
+                <Link to={url}>
                   <Icon />
                   <span>{title}</span>
                 </Link>

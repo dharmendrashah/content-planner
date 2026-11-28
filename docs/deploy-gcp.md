@@ -12,6 +12,7 @@ Project `automate-linkedin-511215`, region `asia-south1` (Mumbai).
 
 ## How it works
 
+- **Frontend.** Next.js serves login, the API routes and server actions. The signed-in app is a client-side React Router app mounted on one optional catch-all route (`apps/web/src/app/(app)/[[...slug]]`). Each page's data comes from a React Router loader that calls a typed server function in `apps/web/src/app/data.ts`, and mutations revalidate the loaders. The Ask page streams with the AI SDK (`useChat` and a UI message stream).
 - **Web.** OpenNext has no Google Cloud adapter, so the web function runs Next's own `standalone` server and forwards each request to it (`scripts/functions/web-index.cjs`). The package is built with pnpm's `hoisted` linker so `node_modules` has no symlinks. Local embeddings are left out (Gemini embeddings are used), which keeps it near 30 MB.
 - **Worker.** A function cannot hold the long-running pg-boss worker. Instead `tick` runs whatever is due: tracking jobs whose time has come, the Sunday playbook, and the daily pipeline. It collects from 05:00 and builds at 06:00 in `SCHEDULE_TZ`. Each part is safe to repeat, so a missed tick is made up for on the next one.
 - **Database.** Functions reach Cloud SQL over its socket (`/cloudsql/...`), so no authorized network rules are needed. Migrations run in CI through the Cloud SQL Auth Proxy.

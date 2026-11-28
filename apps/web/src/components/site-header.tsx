@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useLocation } from "react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -14,7 +14,7 @@ const TITLES: readonly (readonly [string, string])[] = [
 ];
 
 export function SiteHeader() {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const title = TITLES.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "Today";
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear">

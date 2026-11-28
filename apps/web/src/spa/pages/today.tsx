@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { ArrowUpRight, CircleAlert } from "lucide-react";
-import { buildRecreationPrompt } from "@planner/application";
-import { PLATFORMS, PlatformSchema, needsSamples } from "@planner/domain";
+import { Link, useLoaderData } from "react-router";
+import { PLATFORMS, needsSamples } from "@planner/domain";
 import { CopyButton } from "@/components/copy-button";
 import { History } from "@/components/history";
 import { PlatformTabs } from "@/components/platform-tabs";
@@ -13,28 +12,17 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { TodayData } from "@/lib/data-types";
 import { compactNumber, describeLift, formatLabel, longDate, PLATFORM_LABEL, timeAgo, withArticle } from "@/lib/format";
-import { getServices } from "@/lib/services";
-import { dayHref, taskState, todayLocal } from "@/lib/task-state";
-
-export const dynamic = "force-dynamic";
+import { dayHref, taskState } from "@/lib/task-state";
 
 const POSTED = ["posted", "measured", "learned"];
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ platform?: string; date?: string }> }) {
-  const { repositories } = getServices();
-  const today = todayLocal();
-  const { platform: requested, date: requestedDate } = await searchParams;
-  const viewDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : today;
+export function TodayPage() {
+  const { today, viewDate, tasks: todays, history, newestRun, collected, selected } = useLoaderData<TodayData>();
   const isToday = viewDate === today;
-  const todays = (await repositories.tasks.listByDate(viewDate)).sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
-  const [history, runs] = await Promise.all([repositories.tasks.listRecent(200), repositories.runs.latest()]);
-
   const posted = todays.filter((t) => POSTED.includes(t.status)).length;
   const waiting = todays.filter((t) => t.status === "pending").length;
-  const newestRun = runs.reduce<Date | null>((latest, r) => (latest && latest > r.finishedAt ? latest : r.finishedAt), null);
-  const collected = runs.reduce((sum, r) => sum + r.itemCount, 0);
-
   const stats = (
     <StatGrid>
       <StatCard label={isToday ? "Tasks today" : "Tasks that day"} value={todays.length} badge={<Badge variant="outline">of {PLATFORMS.length} platforms</Badge>} note={longDate(viewDate)} />
@@ -42,7 +30,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <StatCard label={isToday ? "Still to do" : "Not posted"} value={waiting} note={waiting === 0 && todays.length > 0 ? "Nothing waiting" : "Pick one and post it"} />
       <StatCard
         label="Last collection"
-        value={newestRun ? timeAgo(newestRun, new Date()) : "Never"}
+        value={newestRun ? timeAgo(new Date(newestRun), new Date()) : "Never"}
         note={`${compactNumber(collected)} posts in the latest runs`}
       />
     </StatGrid>
@@ -66,7 +54,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               {isToday ? (
                 <BuildTaskForm label={`Build today's ${PLATFORMS.length} tasks`} />
               ) : (
-                <Link href="/" className="text-sm font-medium underline underline-offset-4">
+                <Link to="/" className="text-sm font-medium underline underline-offset-4">
                   Back to today
                 </Link>
               )}
@@ -78,23 +66,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const wanted = PlatformSchema.safeParse(requested);
-  const task =
-    (wanted.success ? todays.find((t) => t.platform === wanted.data) : undefined) ?? todays.find((t) => t.status === "pending") ?? todays[0];
-  if (!task) return null;
-
-  const [source, analysis, outcomes, niche] = await Promise.all([
-    repositories.posts.findById(task.sourcePostId),
-    repositories.analyses.find(task.sourcePostId),
-    repositories.learning.recentOutcomes(60),
-    repositories.niche.getApproved(),
-  ]);
-  const mine = outcomes.filter((o) => o.taskId === task.id);
+  if (!selected) return null;
+  const { task, source, analysis, results: mine, recreationPrompt } = selected;
   const platform = PLATFORM_LABEL[task.platform];
   const { brief } = task;
   const state = taskState(task, today);
-  const recreationPrompt =
-    source && niche ? buildRecreationPrompt({ niche, source, analysis, brief, platform: task.platform, format: task.format, now: new Date() }) : null;
   const wantsSamples = needsSamples(task.platform, task.format);
   const missing = PLATFORMS.length - todays.length;
 
@@ -111,7 +87,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <CircleAlert />
           <AlertTitle>You are looking at {longDate(viewDate)}</AlertTitle>
           <AlertDescription>
-            <Link href={dayHref(today, today)} className="underline underline-offset-4">
+            <Link to={dayHref(today, today)} className="underline underline-offset-4">
               Back to today
             </Link>
           </AlertDescription>

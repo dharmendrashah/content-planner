@@ -1,3 +1,5 @@
+import { useLoaderData } from "react-router";
+import type { loadNiche } from "@/app/data";
 import { ApproveForm, NicheForm } from "@/components/niche-form";
 import { toDraft } from "@/lib/niche-draft";
 import { Badge } from "@/components/ui/badge";
@@ -5,12 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { ChevronsUpDown } from "lucide-react";
-import { getServices } from "@/lib/services";
 
-export const dynamic = "force-dynamic";
-
-export default async function NichePage() {
-  const approved = await getServices().repositories.niche.getApproved();
+export function NichePage() {
+  const approved = useLoaderData<Awaited<ReturnType<typeof loadNiche>>>();
   return (
     <div className="grid gap-6 @3xl/main:grid-cols-3">
       <div className="space-y-6 @3xl/main:col-span-2">

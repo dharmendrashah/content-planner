@@ -10,3 +10,4 @@ coverage
 data/
 live-runs/
 docker/backups/
+apps/web/AGENTS.md

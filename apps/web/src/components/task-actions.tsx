@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/action-form";
 import { type ActionState, buildTaskAction, recordLinkAction, skipTaskAction, writeSamplesAction } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ const Feedback = ({ state }: { state: ActionState }) =>
   ) : null;
 
 export function RecordLinkForm({ taskId, platformLabel }: { taskId: string; platformLabel: string }) {
-  const [state, action] = useActionState<ActionState, FormData>(recordLinkAction, {});
+  const [state, action] = useServerAction<ActionState>(recordLinkAction, {});
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="taskId" value={taskId} />
@@ -34,7 +34,7 @@ export function RecordLinkForm({ taskId, platformLabel }: { taskId: string; plat
 }
 
 export function SkipForm({ taskId }: { taskId: string }) {
-  const [state, action] = useActionState<ActionState, FormData>(skipTaskAction, {});
+  const [state, action] = useServerAction<ActionState>(skipTaskAction, {});
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="taskId" value={taskId} />
@@ -51,7 +51,7 @@ export function SkipForm({ taskId }: { taskId: string }) {
 }
 
 export function BuildTaskForm({ label = "Build today's tasks", compact = false }: { label?: string; compact?: boolean }) {
-  const [state, action] = useActionState<ActionState>(buildTaskAction, {});
+  const [state, action] = useServerAction<ActionState>(() => buildTaskAction(), {});
   return (
     <form action={action} className="space-y-3">
       <Feedback state={state} />
@@ -63,7 +63,7 @@ export function BuildTaskForm({ label = "Build today's tasks", compact = false }
 }
 
 export function WriteSamplesForm({ taskId, label }: { taskId: string; label: string }) {
-  const [state, action] = useActionState<ActionState, FormData>(writeSamplesAction, {});
+  const [state, action] = useServerAction<ActionState>(writeSamplesAction, {});
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="taskId" value={taskId} />

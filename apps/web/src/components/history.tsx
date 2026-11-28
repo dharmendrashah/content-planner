@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "react-router";
 import { PLATFORMS, type Task } from "@planner/domain";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +36,7 @@ export function History({ tasks, today, selectedDate }: { tasks: readonly Task[]
               return (
                 <TableRow key={date} data-state={date === selectedDate ? "selected" : undefined}>
                   <TableCell className="whitespace-normal">
-                    <Link href={dayHref(date, today)} className="block font-medium hover:underline" aria-current={date === selectedDate ? "date" : undefined}>
+                    <Link to={dayHref(date, today)} className="block font-medium hover:underline" aria-current={date === selectedDate ? "date" : undefined}>
                       {date === today ? "Today" : longDate(date)}
                     </Link>
                     <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">

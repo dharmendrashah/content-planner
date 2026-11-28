@@ -23,9 +23,6 @@ export const taskState = (task: Pick<Task, "status" | "date"> | undefined, today
   }
 };
 
-export const todayLocal = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: process.env["SCHEDULE_TZ"] ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-
 export const dayHref = (date: string, today: string, platform?: string): string => {
   const query = new URLSearchParams();
   if (date !== today) query.set("date", date);
