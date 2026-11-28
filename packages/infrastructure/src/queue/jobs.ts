@@ -50,6 +50,8 @@ export const startBossClient = async (connectionString: string): Promise<PgBoss>
     console.error("pg-boss error", error);
   });
   await boss.start();
+  // A client that only sends or fetches tracking jobs has not run registerJobs, so make sure the queue exists. Safe to repeat.
+  await boss.createQueue(TRACK_JOB);
   return boss;
 };
 
