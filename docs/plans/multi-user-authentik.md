@@ -1,6 +1,6 @@
 # Multi-user Daybook with Authentik login
 
-- Status: proposed, awaiting inputs (see "Needed from you")
+- Status: phases 0 to 4 shipped on 2026-11-29. Phase 5 (hardening) is not done, see the end of this file.
 - Created: 2026-11-29
 
 ## Goal
@@ -163,3 +163,21 @@ Each phase ships on its own, with tests, and leaves production working.
 2. **Your Authentik sign-in email** (`OWNER_EMAIL`), and confirmation that your user will be in `daybook-admins`.
 3. **Numbers:** `MAX_USERS` and `GLOBAL_DAILY_BUDGET_INR`. A suggested start is 10 users and ₹150 a day.
 4. A **separate Mindcase key** for Daybook, so the cap and the dashboard mean the same thing.
+
+## What shipped, and what did not
+
+Shipped: the Authentik provider, application and `daybook-admins` group (`infra/authentik/daybook.yaml`), the `users` table and
+per-user scoping of every repository with an isolation test suite, the OpenID Connect code flow with PKCE on the server, the
+per-user daily pipeline with per-user and global Mindcase budgets, `MAX_USERS`, and the admin Users page. The existing data
+belongs to `soni@elitale.com`. A pre-migration backup is in `docker/backups/` (not committed).
+
+Differences from the plan above: the password login was removed outright instead of kept behind a flag. The new-user timezone
+is `SCHEDULE_TZ` and cannot be changed in the UI yet.
+
+Not done (phase 5 and later):
+
+- Per-user LLM metering and a daily token cap. Gemini cost is not yet limited per user, only Mindcase cost is.
+- Rate limits on the expensive actions (expand niche, build tasks, write samples).
+- Postgres row-level security as a second line of defence behind the scoped repositories.
+- Account deletion, and a timezone setting.
+- A separate Mindcase key for Daybook, so the dashboard total matches the ledger.
