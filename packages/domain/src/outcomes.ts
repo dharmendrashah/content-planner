@@ -4,6 +4,12 @@ import type { Platform } from "./platform";
 export const HORIZONS = ["1h", "24h", "72h", "7d"] as const;
 export type Horizon = (typeof HORIZONS)[number];
 
+/**
+ * The horizons that are actually read after a post goes live. Each read is a paid lookup, and only 72 hours feeds the
+ * playbook, so 1 hour and 7 days stay valid horizons for old data but are no longer scheduled.
+ */
+export const TRACKED_HORIZONS = ["24h", "72h"] as const satisfies readonly Horizon[];
+
 export const HORIZON_HOURS: Readonly<Record<Horizon, number>> = { "1h": 1, "24h": 24, "72h": 72, "7d": 168 };
 
 export const DEFAULT_BASELINE = 20;

@@ -277,6 +277,20 @@ describe("task lifecycle and learning", () => {
     expect(await analyses.find(src.id)).toMatchObject({ mechanism: "Opens with a claim, then proves it.", scores: { relevance: 8 } });
   });
 
+  it("adds up what collection cost within a time window", async () => {
+    const runs = new DrizzleCollectorRunRepository(database.db, { now: () => now });
+    const run = (hoursAgo: number, costInr: number) => {
+      const at = new Date(now.getTime() - hoursAgo * 3_600_000);
+      return runs.record({ platform: "reddit", startedAt: at, finishedAt: at, status: "ok", itemCount: 1, invalidCount: 0, error: null, costInr });
+    };
+    await run(2, 2.5);
+    await run(10, 1.25);
+    await run(30, 40);
+    expect(await runs.spentSince(new Date(now.getTime() - 24 * 3_600_000))).toBeCloseTo(3.75, 2);
+    expect(await runs.spentSince(new Date(now.getTime() + 1000))).toBe(0);
+    expect((await runs.latest())[0]?.costInr).toBeCloseTo(2.5, 2);
+  });
+
   it("records a skip reason", async () => {
     const posts = new DrizzlePostRepository(database.db);
     const repo = new DrizzleTaskRepository(database.db);

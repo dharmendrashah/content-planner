@@ -103,7 +103,7 @@ export async function recordLinkAction(_prev: ActionState, data: FormData): Prom
   try {
     await getServices().recordPostedLink.execute({ taskId: text(data, "taskId"), url: text(data, "url") });
     revalidatePath("/");
-    return { notice: "Tracking started. Results appear after 1 hour, 1 day, 3 days and 7 days." };
+    return { notice: "Tracking started. Results appear after 1 day and after 3 days." };
   } catch (error) {
     return { error: messageOf(error) };
   }

@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm";
+import { desc, gte, sql } from "drizzle-orm";
 import { type Platform, PlatformSchema } from "@planner/domain";
 import { COLLECTOR_STATUSES, type Clock, type CollectorRun, type CollectorRunRepository } from "@planner/application";
 import { z } from "zod";
@@ -23,7 +23,16 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
       itemCount: run.itemCount,
       invalidCount: run.invalidCount,
       error: run.error,
+      costInr: (run.costInr ?? 0).toFixed(2),
     });
+  }
+
+  async spentSince(since: Date): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<string>`coalesce(sum(${collectorRuns.costInr}), 0)` })
+      .from(collectorRuns)
+      .where(gte(collectorRuns.finishedAt, since));
+    return Number(row?.total ?? 0);
   }
 
   async latest(): Promise<CollectorRun[]> {
@@ -39,6 +48,7 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
       itemCount: r.itemCount,
       invalidCount: r.invalidCount,
       error: r.error,
+      costInr: Number(r.costInr),
     }));
   }
 

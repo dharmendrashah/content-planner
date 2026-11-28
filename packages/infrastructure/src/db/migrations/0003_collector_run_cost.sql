@@ -1,0 +1,1 @@
+ALTER TABLE "collector_runs" ADD COLUMN "cost_inr" numeric(10, 2) DEFAULT '0' NOT NULL;

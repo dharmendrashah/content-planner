@@ -70,5 +70,7 @@ export async function loadPlaybook() {
 }
 
 export async function loadHealth() {
-  return await getServices().repositories.runs.latest();
+  const { runs } = getServices().repositories;
+  const [latest, spent] = await Promise.all([runs.latest(), runs.spentSince(new Date(Date.now() - 86_400_000))]);
+  return { runs: latest, spentInr: spent, budgetInr: Number(process.env["MINDCASE_DAILY_BUDGET_INR"] ?? 10) };
 }

@@ -1,5 +1,5 @@
 import {
-  HORIZONS,
+  TRACKED_HORIZONS,
   HORIZON_HOURS,
   type Post,
   type PostFormat,
@@ -70,7 +70,7 @@ export class RecordPostedLink {
     await snapshots.append(stored.id, now, own.metrics);
     await tasks.markPosted(task.id, stored.id);
 
-    for (const horizon of HORIZONS) {
+    for (const horizon of TRACKED_HORIZONS) {
       await scheduler.schedule({
         taskId: task.id,
         postId: stored.id,

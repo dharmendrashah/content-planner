@@ -4,7 +4,11 @@ import { isRecord, metricsOf, num, pick, str, type Json } from "../collectors/sh
 export interface PlatformSpec {
   readonly platform: Platform;
   readonly agent: string;
-  calls(niche: NicheProfile, perCall: number, now: Date): Record<string, unknown>[];
+  /**
+   * The calls for one day. Each platform makes a single call, picking its query, hashtag or subreddit by `rotation`
+   * (the day number), so every day looks at something different, and asks for `quota` records at most.
+   */
+  calls(niche: NicheProfile, quota: number, now: Date, rotation: number): Record<string, unknown>[];
   forUrl(url: string): Record<string, unknown> | null;
   map(row: unknown): Record<string, unknown> | null;
 }
@@ -36,13 +40,14 @@ const youtubeId = (url: string | undefined): string | undefined => {
 };
 
 const first = (niche: NicheProfile, n: number): string[] => niche.keywords.slice(0, n);
+const pickOne = <T>(items: readonly T[], rotation: number): T[] => (items.length === 0 ? [] : [items[((rotation % items.length) + items.length) % items.length] as T]);
 
 const row = (value: unknown): Json | null => (isRecord(value) ? value : null);
 
 const linkedin: PlatformSpec = {
   platform: "linkedin",
   agent: "linkedin/posts",
-  calls: (niche, perCall) => first(niche, 3).map((q) => ({ queries: q, maxResults: perCall, postedLimit: "week", sortBy: "relevance" })),
+  calls: (niche, quota, _now, rotation) => pickOne(first(niche, 3), rotation).map((q) => ({ queries: q, maxResults: quota, postedLimit: "week", sortBy: "relevance" })),
   forUrl: (url) => ({ urls: url, maxResults: 1 }),
   map: (value) => {
     const r = row(value);
@@ -67,8 +72,8 @@ const linkedin: PlatformSpec = {
 const x: PlatformSpec = {
   platform: "x",
   agent: "twitter/tweets",
-  calls: (niche, perCall, now) =>
-    first(niche, 3).map((q) => ({ query: `${q} min_faves:30 -filter:replies -internship -hiring -crypto since:${isoDay(now, 7)}`, maxResults: perCall })),
+  calls: (niche, quota, now, rotation) =>
+    pickOne(first(niche, 3), rotation).map((q) => ({ query: `${q} min_faves:30 -filter:replies -internship -hiring -crypto since:${isoDay(now, 7)}`, maxResults: quota })),
   forUrl: (url) => ({ inputs: url, maxResults: 1 }),
   map: (value) => {
     const r = row(value);
@@ -101,12 +106,13 @@ const x: PlatformSpec = {
 const reddit: PlatformSpec = {
   platform: "reddit",
   agent: "reddit/posts",
-  calls: (niche, perCall) => {
+  calls: (niche, quota, _now, rotation) => {
     const keyword = niche.keywords[0];
-    return [
-      ...niche.subreddits.slice(0, 4).map((s) => ({ urls: `https://www.reddit.com/r/${s}/`, ...(keyword ? { keyword } : {}), sortBy: "top", timeRange: "month", maxResults: perCall })),
-      ...(keyword ? [{ keyword, sortBy: "top", timeRange: "week", maxResults: perCall }] : []),
+    const slots: Record<string, unknown>[] = [
+      ...niche.subreddits.slice(0, 4).map((s) => ({ urls: `https://www.reddit.com/r/${s}/`, ...(keyword ? { keyword } : {}), sortBy: "top", timeRange: "week", maxResults: quota })),
+      ...(keyword ? [{ keyword, sortBy: "top", timeRange: "week", maxResults: quota }] : []),
     ];
+    return pickOne(slots, rotation);
   },
   forUrl: (url) => ({ urls: url, maxResults: 1 }),
   map: (value) => {
@@ -132,10 +138,14 @@ const reddit: PlatformSpec = {
 const instagram: PlatformSpec = {
   platform: "instagram",
   agent: "instagram/posts",
-  calls: (niche, perCall, now) => [
-    ...niche.hashtags.slice(0, 2).map((h) => ({ hashtags: h, maxResults: perCall, onlyPostsNewerThan: isoDay(now, 14) })),
-    ...first(niche, 2).map((q) => ({ query: q, maxPages: 1 })),
-  ],
+  calls: (niche, quota, now, rotation) =>
+    pickOne(
+      [
+        ...niche.hashtags.slice(0, 2).map((h) => ({ hashtags: h, maxResults: quota, onlyPostsNewerThan: isoDay(now, 14) })),
+        ...first(niche, 2).map((q) => ({ query: q, maxPages: 1, maxResults: quota })),
+      ],
+      rotation,
+    ),
   forUrl: (url) => ({ postUrls: [url] }),
   map: (value) => {
     const r = row(value);
@@ -165,10 +175,11 @@ const instagram: PlatformSpec = {
 const tiktok: PlatformSpec = {
   platform: "tiktok",
   agent: "tiktok/posts",
-  calls: (niche, perCall) => [
-    ...first(niche, 2).map((q) => ({ searchQueries: `B2B ${q}`, resultsPerPage: perCall })),
-    ...niche.hashtags.slice(0, 1).map((h) => ({ hashtags: h, resultsPerPage: perCall })),
-  ],
+  calls: (niche, quota, _now, rotation) =>
+    pickOne(
+      [...first(niche, 2).map((q) => ({ searchQueries: `B2B ${q}`, resultsPerPage: quota })), ...niche.hashtags.slice(0, 1).map((h) => ({ hashtags: h, resultsPerPage: quota }))],
+      rotation,
+    ),
   forUrl: (url) => ({ postURLs: [url] }),
   map: (value) => {
     const r = row(value);
@@ -195,7 +206,7 @@ const tiktok: PlatformSpec = {
 const youtube: PlatformSpec = {
   platform: "youtube",
   agent: "youtube/videos",
-  calls: (niche, perCall, now) => first(niche, 2).map((q) => ({ query: q, maxResults: perCall, onlyVideosNewerThan: isoDay(now, 30) })),
+  calls: (niche, quota, now, rotation) => pickOne(first(niche, 2), rotation).map((q) => ({ query: q, maxResults: quota, onlyVideosNewerThan: isoDay(now, 30) })),
   forUrl: (url) => ({ urls: [url] }),
   map: (value) => {
     const r = row(value);
@@ -222,7 +233,7 @@ const youtube: PlatformSpec = {
 const threads: PlatformSpec = {
   platform: "threads",
   agent: "threads/posts",
-  calls: (niche, perCall, now) => [{ queries: first(niche, 3), maxResults: perCall * 2, postedAfter: isoDay(now, 14) }],
+  calls: (niche, quota, now, rotation) => pickOne(first(niche, 3), rotation).map((q) => ({ queries: [q], maxResults: quota, postedAfter: isoDay(now, 14) })),
   forUrl: () => null,
   map: (value) => {
     const r = row(value);

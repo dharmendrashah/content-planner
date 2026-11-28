@@ -57,21 +57,79 @@ describe.each(PLATFORMS)("mindcase %s mapping (real sample data)", (platform) =>
 });
 
 describe("mindcase collector behaviour", () => {
+  const dayAt = (n: number): Date => new Date(n * 86_400_000 + 12 * 3_600_000);
+
+  it("makes one call per platform, and asks for no more records than the quota", async () => {
+    const quotas: Record<Platform, number> = { linkedin: 5, x: 16, reddit: 5, instagram: 5, tiktok: 5, youtube: 19, threads: 5 };
+    for (const platform of PLATFORMS) {
+      const fake = new FakeMindcase(() => []);
+      await new MindcaseCollector(platform, fake, () => now).collect({ niche, limit: quotas[platform] });
+      expect(fake.calls).toHaveLength(1);
+      const params = fake.calls[0]?.params ?? {};
+      const limit = params["maxResults"] ?? params["resultsPerPage"];
+      expect(limit).toBe(quotas[platform]);
+    }
+  });
+
   it("builds platform-specific queries from the niche", async () => {
-    const fake = new FakeMindcase(() => []);
-    await new MindcaseCollector("x", fake, () => now).collect({ niche, limit: 30 });
-    expect(fake.calls.map((c) => c.params["query"])).toEqual([
-      "cold email min_faves:30 -filter:replies -internship -hiring -crypto since:2026-11-20",
-      "linkedin outreach min_faves:30 -filter:replies -internship -hiring -crypto since:2026-11-20",
-      "outbound sales min_faves:30 -filter:replies -internship -hiring -crypto since:2026-11-20",
-    ]);
+    const x = new FakeMindcase(() => []);
+    await new MindcaseCollector("x", x, () => dayAt(0)).collect({ niche, limit: 10 });
+    expect(x.calls[0]?.params["query"]).toBe("cold email min_faves:30 -filter:replies -internship -hiring -crypto since:1969-12-25");
+
     const reddit = new FakeMindcase(() => []);
-    await new MindcaseCollector("reddit", reddit, () => now).collect({ niche, limit: 30 });
-    expect(reddit.calls.map((c) => [c.params["urls"] ?? "all", c.params["keyword"], c.params["timeRange"]])).toEqual([
-      ["https://www.reddit.com/r/coldemail/", "cold email", "month"],
-      ["https://www.reddit.com/r/sales/", "cold email", "month"],
-      ["all", "cold email", "week"],
+    await new MindcaseCollector("reddit", reddit, () => dayAt(0)).collect({ niche, limit: 10 });
+    expect(reddit.calls[0]?.params).toMatchObject({ urls: "https://www.reddit.com/r/coldemail/", keyword: "cold email", sortBy: "top", timeRange: "week" });
+  });
+
+  it("looks at a different keyword each day, and comes round again", async () => {
+    const seen: unknown[] = [];
+    for (let day = 0; day < 6; day++) {
+      const fake = new FakeMindcase(() => []);
+      await new MindcaseCollector("linkedin", fake, () => dayAt(day)).collect({ niche, limit: 5 });
+      seen.push(fake.calls[0]?.params["queries"]);
+    }
+    expect(seen).toEqual(["cold email", "linkedin outreach", "outbound sales", "cold email", "linkedin outreach", "outbound sales"]);
+  });
+
+  it("rotates Reddit through four subreddits and then the keyword search", async () => {
+    const wide = { ...niche, subreddits: ["a", "b", "c", "d", "e"] };
+    const targets: unknown[] = [];
+    for (let day = 0; day < 6; day++) {
+      const fake = new FakeMindcase(() => []);
+      await new MindcaseCollector("reddit", fake, () => dayAt(day)).collect({ niche: wide, limit: 5 });
+      targets.push(fake.calls[0]?.params["urls"] ?? "keyword search");
+    }
+    expect(targets).toEqual([
+      "https://www.reddit.com/r/a/",
+      "https://www.reddit.com/r/b/",
+      "https://www.reddit.com/r/c/",
+      "https://www.reddit.com/r/d/",
+      "keyword search",
+      "https://www.reddit.com/r/a/",
     ]);
+  });
+
+  it("caps Instagram keyword searches too, not only hashtags", async () => {
+    const calls: Record<string, unknown>[] = [];
+    for (let day = 0; day < 4; day++) {
+      const fake = new FakeMindcase(() => []);
+      await new MindcaseCollector("instagram", fake, () => dayAt(day)).collect({ niche, limit: 5 });
+      calls.push(fake.calls[0]?.params ?? {});
+    }
+    expect(calls.every((c) => c["maxResults"] === 5)).toBe(true);
+    expect(calls.filter((c) => "hashtags" in c)).toHaveLength(2);
+  });
+
+  it("reports what the collection cost: records returned times the platform's price", async () => {
+    const batch = await new MindcaseCollector("reddit", new FakeMindcase(() => FIXTURES.reddit), () => now, 0).collect({ niche, limit: 10 });
+    expect(batch.costInr).toBeCloseTo(FIXTURES.reddit.length * 0.5, 5);
+    const free = await new MindcaseCollector("reddit", new FakeMindcase(() => new MindcaseError("balance", "no money", "a")), () => now).collect({ niche, limit: 5 });
+    expect(free.costInr).toBe(0);
+  });
+
+  it("estimates the most a collection can cost before it runs", () => {
+    expect(new MindcaseCollector("reddit", new FakeMindcase(() => [])).estimateCostInr(10)).toBeCloseTo(5, 5);
+    expect(new MindcaseCollector("youtube", new FakeMindcase(() => [])).estimateCostInr(20)).toBeCloseTo(1, 5);
   });
 
   it("drops X replies and retweets on purpose", () => {
@@ -80,38 +138,14 @@ describe("mindcase collector behaviour", () => {
     expect(spec.map({ tweetId: "2", retweetedTweetUrl: "https://x.com/a/status/1" })).toBeNull();
   });
 
-  it("deduplicates posts returned by overlapping queries and respects the limit", async () => {
+  it("deduplicates repeated posts and respects the limit", async () => {
     const fake = new FakeMindcase(() => FIXTURES.linkedin);
     const batch = await new MindcaseCollector("linkedin", fake, () => now).collect({ niche, limit: 2 });
     expect(batch.posts.length).toBeLessThanOrEqual(2);
     expect(new Set(batch.posts.map((p) => p.externalId)).size).toBe(batch.posts.length);
   });
 
-  it("keeps partial results when one call fails, and says so", async () => {
-    let n = 0;
-    const fake = new FakeMindcase(() => (++n === 2 ? new MindcaseError("failed", "upstream blocked", "linkedin/posts") : FIXTURES.linkedin));
-    const batch = await new MindcaseCollector("linkedin", fake, () => now).collect({ niche, limit: 30 });
-    expect(batch.status).toBe("ok");
-    expect(batch.posts.length).toBeGreaterThan(0);
-    expect(batch.error).toContain("1 of 3 calls failed");
-    expect(batch.error).toContain('"linkedin outreach"');
-  });
-
-  it("names the failing subreddit so the Health page says what to fix", async () => {
-    const fake = new FakeMindcase((_, params) => (String(params["urls"]).includes("/r/sales/") ? new MindcaseError("failed", "input could not be used", "reddit/posts") : FIXTURES.reddit));
-    const batch = await new MindcaseCollector("reddit", fake, () => now).collect({ niche, limit: 30 });
-    expect(batch.status).toBe("ok");
-    expect(batch.error).toBe("1 of 3 calls failed. r/sales: input could not be used");
-  });
-
-  it("uses up to four subreddits and then one keyword search", async () => {
-    const fake = new FakeMindcase(() => []);
-    const wide = { ...niche, subreddits: ["a", "b", "c", "d", "e"] };
-    await new MindcaseCollector("reddit", fake, () => now).collect({ niche: wide, limit: 30 });
-    expect(fake.calls).toHaveLength(5);
-  });
-
-  it("reports failed when every call fails, and rate_limited when that is the cause", async () => {
+  it("reports a failed call with its message, and rate_limited when that is the cause", async () => {
     const failed = await new MindcaseCollector("linkedin", new FakeMindcase(() => new MindcaseError("failed", "boom", "a")), () => now).collect({ niche, limit: 30 });
     expect(failed).toMatchObject({ status: "failed", error: "boom" });
     const limited = await new MindcaseCollector("linkedin", new FakeMindcase(() => new MindcaseError("rate_limited", "slow down", "a")), () => now).collect({ niche, limit: 30 });

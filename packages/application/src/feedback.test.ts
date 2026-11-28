@@ -44,7 +44,7 @@ const setup = (reader = new FakeReader(null)) => {
 describe("RecordPostedLink", () => {
   const url = "https://www.reddit.com/r/SaaS/comments/mine1/my_post/";
 
-  it("stores the published post, marks the task posted and schedules four checks", async () => {
+  it("stores the published post, marks the task posted and schedules the two paid checks", async () => {
     const reader = new FakeReader(makePost({ source: "collected", externalId: "mine1", url, metrics: { likes: 3 } }));
     const { tasks, posts, scheduler, snapshots, record } = setup(reader);
     const task = await pendingTask(tasks);
@@ -56,8 +56,8 @@ describe("RecordPostedLink", () => {
     expect((await tasks.findById(task.id))?.status).toBe("posted");
     expect((await tasks.findById(task.id))?.publishedPostId).toBe(stored.id);
     expect(snapshots.rows).toHaveLength(1);
-    expect(scheduler.jobs.map((j) => j.horizon)).toEqual(["1h", "24h", "72h", "7d"]);
-    expect(scheduler.jobs[1]?.runAt.toISOString()).toBe("2026-11-28T12:00:00.000Z");
+    expect(scheduler.jobs.map((j) => j.horizon)).toEqual(["24h", "72h"]);
+    expect(scheduler.jobs[0]?.runAt.toISOString()).toBe("2026-11-28T12:00:00.000Z");
   });
 
   it("still records the post when the platform cannot be read, using the brief as text", async () => {

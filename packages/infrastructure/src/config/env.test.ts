@@ -56,4 +56,10 @@ describe("parseEnv", () => {
     expect(parseEnv(base).DB_POOL_MAX).toBe(10);
     expect(() => parseEnv({ ...base, DB_POOL_MAX: "0" })).toThrow(/DB_POOL_MAX/);
   });
+
+  it("caps Mindcase spending at ten rupees a day unless told otherwise", () => {
+    expect(parseEnv(base).MINDCASE_DAILY_BUDGET_INR).toBe(10);
+    expect(parseEnv({ ...base, MINDCASE_DAILY_BUDGET_INR: "25" }).MINDCASE_DAILY_BUDGET_INR).toBe(25);
+    expect(() => parseEnv({ ...base, MINDCASE_DAILY_BUDGET_INR: "0" })).toThrow(/MINDCASE_DAILY_BUDGET_INR/);
+  });
 });

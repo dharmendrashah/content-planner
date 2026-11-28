@@ -109,6 +109,9 @@ export class InMemoryRuns implements CollectorRunRepository {
     this.runs.push(run);
     return Promise.resolve();
   }
+  spentSince(since: Date): Promise<number> {
+    return Promise.resolve(this.runs.filter((r) => r.finishedAt >= since).reduce((sum, r) => sum + (r.costInr ?? 0), 0));
+  }
   healthyPlatforms(): Promise<Set<Platform>> {
     return Promise.resolve(new Set(this.healthy));
   }
@@ -236,12 +239,19 @@ export class FakeScheduler implements TrackingScheduler {
 
 export class ScriptedCollector implements Collector {
   calls = 0;
+  readonly limits: number[] = [];
+  estimateCostInr?: (limit: number) => number;
   constructor(
     readonly platform: Platform,
     private readonly result: CollectedBatch | Error,
-  ) {}
-  collect(): Promise<CollectedBatch> {
+    /** Rupees per record, for collectors that cost money. */
+    pricePerRecord?: number,
+  ) {
+    if (pricePerRecord !== undefined) this.estimateCostInr = (limit) => limit * pricePerRecord;
+  }
+  collect(plan?: { limit: number }): Promise<CollectedBatch> {
     this.calls++;
+    if (plan) this.limits.push(plan.limit);
     if (this.result instanceof Error) return Promise.reject(this.result);
     return Promise.resolve(this.result);
   }

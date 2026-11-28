@@ -1,6 +1,7 @@
 import type { CollectedBatch, CollectionPlan, Collector } from "@planner/application";
 import type { Platform } from "@planner/domain";
 import { finalize, statusFor } from "../collectors/shared";
+import { estimateCostInr } from "./budget";
 import { MindcaseError, type MindcaseClient } from "./client";
 import { PLATFORM_SPECS, type PlatformSpec } from "./platforms";
 
@@ -63,10 +64,14 @@ export class MindcaseCollector implements Collector {
     this.spec = PLATFORM_SPECS[platform];
   }
 
+  /** The most one collection can cost: it asks for `limit` records, and Mindcase bills each record returned. */
+  estimateCostInr(limit: number): number {
+    return estimateCostInr(this.platform, Math.max(1, limit));
+  }
+
   async collect(plan: CollectionPlan): Promise<CollectedBatch> {
-    const calls = this.spec.calls(plan.niche, 0, this.now());
-    const perCall = Math.max(10, Math.ceil(plan.limit / Math.max(calls.length, 1)));
-    const planned = this.spec.calls(plan.niche, perCall, this.now());
+    const now = this.now();
+    const planned = this.spec.calls(plan.niche, Math.max(1, plan.limit), now, Math.floor(now.getTime() / 86_400_000));
 
     const rows: unknown[] = [];
     const errors: { error: MindcaseError; call: string }[] = [];
@@ -83,10 +88,12 @@ export class MindcaseCollector implements Collector {
       }
     }
 
+    const costInr = estimateCostInr(this.platform, rows.length);
+
     if (rows.length === 0 && errors.length > 0) {
       const worst = errors[0]?.error;
       const status = worst?.kind === "rate_limited" ? "rate_limited" : "failed";
-      return { status, posts: [], invalidCount: 0, error: worst?.message ?? "Mindcase failed" };
+      return { status, posts: [], invalidCount: 0, error: worst?.message ?? "Mindcase failed", costInr };
     }
 
     const mapped = rows.map((r) => this.spec.map(r)).filter((c): c is Record<string, unknown> => c !== null);
@@ -97,6 +104,7 @@ export class MindcaseCollector implements Collector {
       status: statusFor(posts.length, invalidCount),
       posts,
       invalidCount,
+      costInr,
       ...(errors.length > 0 ? { error: `${errors.length} of ${planned.length} calls failed. ${errors.slice(0, 2).map((e) => `${e.call}: ${shorten(e.error.message)}`).join("; ")}` } : {}),
     };
   }

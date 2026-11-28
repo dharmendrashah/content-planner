@@ -162,7 +162,7 @@ describe("full pipeline against a real database", () => {
     const mine = await record.execute({ taskId: task.id, url: myUrl });
     expect(mine.source).toBe("own");
     expect((await tasks.findById(task.id))?.status).toBe("posted");
-    expect(scheduled.map((j) => j.horizon)).toEqual(["1h", "24h", "72h", "7d"]);
+    expect(scheduled.map((j) => j.horizon)).toEqual(["24h", "72h"]);
 
     // 5. Tracking at 72h
     clock.current = new Date("2026-11-30T06:00:00Z");

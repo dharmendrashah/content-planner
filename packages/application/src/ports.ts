@@ -56,7 +56,7 @@ export interface NicheRepository {
   save(profile: NicheProfile, approved: boolean): Promise<void>;
 }
 
-export const COLLECTOR_STATUSES = ["ok", "needs_login", "rate_limited", "layout_changed", "failed"] as const;
+export const COLLECTOR_STATUSES = ["ok", "needs_login", "rate_limited", "layout_changed", "failed", "budget_reached"] as const;
 export type CollectorStatus = (typeof COLLECTOR_STATUSES)[number];
 
 export interface CollectionPlan {
@@ -69,11 +69,15 @@ export interface CollectedBatch {
   readonly posts: Post[];
   readonly invalidCount: number;
   readonly error?: string;
+  /** Estimated cost in rupees of what this collection fetched. Only paid collectors report it. */
+  readonly costInr?: number;
 }
 
 export interface Collector {
   readonly platform: Platform;
   collect(plan: CollectionPlan): Promise<CollectedBatch>;
+  /** What collecting up to `limit` posts would cost at most, in rupees. Free collectors leave this out. */
+  estimateCostInr?(limit: number): number;
 }
 
 export interface CollectorRun {
@@ -84,10 +88,14 @@ export interface CollectorRun {
   readonly itemCount: number;
   readonly invalidCount: number;
   readonly error: string | null;
+  /** Estimated cost in rupees. Zero for free collectors. */
+  readonly costInr?: number;
 }
 
 export interface CollectorRunRepository {
   record(run: CollectorRun): Promise<void>;
+  /** Estimated rupees spent on collection by runs that finished at or after this time. */
+  spentSince(since: Date): Promise<number>;
   healthyPlatforms(): Promise<Set<Platform>>;
   latest(): Promise<CollectorRun[]>;
 }

@@ -32,6 +32,7 @@ jobs:
       JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
       EMBEDDING_PROVIDER: ${{ vars.EMBEDDING_PROVIDER }}
       SCHEDULE_TZ: ${{ vars.SCHEDULE_TZ }}
+      MINDCASE_DAILY_BUDGET_INR: ${{ vars.MINDCASE_DAILY_BUDGET_INR }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:

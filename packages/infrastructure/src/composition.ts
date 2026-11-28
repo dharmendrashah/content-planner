@@ -22,6 +22,7 @@ import { InstagramCollector } from "./collectors/instagram/collector";
 import { LinkedInCollector } from "./collectors/linkedin/collector";
 import { PlatformPostReader } from "./collectors/reader";
 import { MindcaseClient } from "./mindcase/client";
+import { planQuotas } from "./mindcase/budget";
 import { MindcaseCollector } from "./mindcase/collector";
 import { MindcasePostReader } from "./mindcase/reader";
 import { PLATFORMS } from "@planner/domain";
@@ -107,7 +108,22 @@ export const createServices = (env: Env) => {
   return {
     handle,
     repositories: { posts, snapshots, analyses, niche, runs, tasks, playbooks, learning },
-    collectPosts: new CollectPosts({ collectors, posts, snapshots, runs, niche, embedder, clock }),
+    collectPosts: new CollectPosts({
+      collectors,
+      posts,
+      snapshots,
+      runs,
+      niche,
+      embedder,
+      clock,
+      ...(mindcase
+        ? {
+            // Plan the day's record limits at 75% of the budget. The rest is room for the paid reads that track posts you publish.
+            limitPerPlatform: planQuotas({ budgetInr: env.MINDCASE_DAILY_BUDGET_INR * 0.75 }),
+            dailyBudgetInr: env.MINDCASE_DAILY_BUDGET_INR,
+          }
+        : {}),
+    }),
     rankPosts,
     generateSamples,
     clock,

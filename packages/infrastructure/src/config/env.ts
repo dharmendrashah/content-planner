@@ -9,6 +9,8 @@ const EnvSchema = z
     LLM_MODEL: z.string().min(1).default("gemini-3.5-flash"),
     JUDGE_MODEL: z.string().min(1).default("gemini-3.8-flash"),
     MINDCASE_API_KEY: z.string().min(1).optional(),
+    /** The most paid collection may cost in any 24 hours, in rupees. */
+    MINDCASE_DAILY_BUDGET_INR: z.coerce.number().positive().default(10),
     EMBEDDING_PROVIDER: z.enum(["local", "openai", "gemini"]).default("local"),
     OPENAI_API_KEY: z.string().min(1).optional(),
     REDDIT_CLIENT_ID: z.string().min(1).optional(),

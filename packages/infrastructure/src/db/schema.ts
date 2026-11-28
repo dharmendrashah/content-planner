@@ -5,6 +5,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -127,6 +128,7 @@ export const collectorRuns = pgTable(
     itemCount: integer("item_count").notNull(),
     invalidCount: integer("invalid_count").notNull(),
     error: text("error"),
+    costInr: numeric("cost_inr", { precision: 10, scale: 2 }).notNull().default("0"),
   },
   (t) => [index("collector_runs_platform_time_idx").on(t.platform, t.finishedAt)],
 );

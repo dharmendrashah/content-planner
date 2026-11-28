@@ -18,16 +18,16 @@ const STATUS: Record<string, { label: string; tone: "default" | "secondary" | "d
   rate_limited: { label: "Rate limited", tone: "secondary", help: "The platform is throttling this server. It retries on the next run." },
   layout_changed: { label: "Layout changed", tone: "destructive", help: "The page changed shape and posts failed validation. A collector update is needed." },
   failed: { label: "Failed", tone: "destructive", help: "See the error. Check the worker logs." },
+  budget_reached: { label: "Budget reached", tone: "secondary", help: "Skipped to stay within the daily Mindcase budget. It collects again when the last 24 hours drop below it." },
 };
 
 export function HealthPage() {
-  const runs = useLoaderData<Awaited<ReturnType<typeof loadHealth>>>();
+  const { runs, spentInr, budgetInr } = useLoaderData<Awaited<ReturnType<typeof loadHealth>>>();
   const byPlatform = new Map<Platform, (typeof runs)[number]>(runs.map((r) => [r.platform, r]));
   const now = new Date();
 
   const healthy = PLATFORMS.filter((p) => byPlatform.get(p)?.status === "ok").length;
   const posts = runs.reduce((sum, r) => sum + r.itemCount, 0);
-  const rejected = runs.reduce((sum, r) => sum + r.invalidCount, 0);
   const newest = runs.reduce<Date | null>((latest, r) => (latest && latest > r.finishedAt ? latest : r.finishedAt), null);
 
   return (
@@ -35,7 +35,12 @@ export function HealthPage() {
       <StatGrid>
         <StatCard label="Healthy platforms" value={`${healthy} of ${PLATFORMS.length}`} />
         <StatCard label="Posts in the latest runs" value={posts} />
-        <StatCard label="Rejected as invalid" value={rejected} />
+        <StatCard
+          label="Spent, last 24 hours"
+          value={`₹${spentInr.toFixed(2)}`}
+          badge={<Badge variant={spentInr >= budgetInr ? "destructive" : "outline"}>of ₹{budgetInr}</Badge>}
+          note="Estimated from records collected"
+        />
         <StatCard label="Last run" value={newest ? timeAgo(newest, now) : "Never"} />
       </StatGrid>
 
