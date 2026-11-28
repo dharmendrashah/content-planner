@@ -8,6 +8,7 @@ import {
   type Task,
   type ArmStats,
   chooseArm,
+  localDate,
   needsSamples,
 } from "@planner/domain";
 import { NoApprovedNicheError } from "./collect-posts";
@@ -47,6 +48,8 @@ export interface BuildDailyTaskDeps {
   readonly explorationFloor?: number;
   readonly concurrency?: number;
   readonly samples?: SampleMaker;
+  /** The timezone whose calendar date a task belongs to. Defaults to UTC. */
+  readonly timezone?: string;
 }
 
 export class NoHealthyPlatformError extends Error {
@@ -71,7 +74,6 @@ export interface BuildOptions {
   readonly platforms?: readonly Platform[];
 }
 
-const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
 
 interface Shared {
   readonly date: string;
@@ -96,7 +98,7 @@ export class BuildDailyTask {
 
   /** One task per platform per day. Platforms that already have today's task are left alone. */
   async execute(options: BuildOptions = {}): Promise<DailyTasksResult> {
-    const date = isoDate(this.deps.clock.now());
+    const date = localDate(this.deps.clock.now(), this.deps.timezone ?? "UTC");
     const niche = await this.deps.niche.getApproved();
     if (!niche) throw new NoApprovedNicheError();
 

@@ -1,6 +1,9 @@
 import { ArrowUpRight } from "lucide-react";
 import { buildRecreationPrompt } from "@planner/application";
 import { PLATFORMS, PlatformSchema, needsSamples } from "@planner/domain";
+import Link from "next/link";
+import { History } from "@/components/history";
+import { dayHref, todayLocal } from "@/lib/task-state";
 import { PlatformStrip } from "@/components/platform-strip";
 import { CopyButton } from "@/components/copy-button";
 import { BuildTaskForm, RecordLinkForm, SkipForm, WriteSamplesForm } from "@/components/task-actions";
@@ -20,27 +23,39 @@ const STATUS_COPY: Record<string, string> = {
   expired: "Expired",
 };
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ platform?: string }> }) {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ platform?: string; date?: string }> }) {
   const { repositories } = getServices();
-  const today = new Date().toISOString().slice(0, 10);
-  const todays = (await repositories.tasks.listByDate(today)).sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
-  const { platform: requested } = await searchParams;
+  const today = todayLocal();
+  const { platform: requested, date: requestedDate } = await searchParams;
+  const viewDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : today;
+  const isToday = viewDate === today;
+  const todays = (await repositories.tasks.listByDate(viewDate)).sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
+  const history = await repositories.tasks.listRecent(200);
 
   if (todays.length === 0) {
-    const recent = (await repositories.tasks.listRecent(30)).filter((t) => t.date !== today).slice(0, 8);
     return (
       <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr]">
         <section className="reveal">
-          <p className="eyebrow mb-3">{longDate(today)}</p>
-          <h1 className="display text-6xl leading-[0.95] md:text-7xl">No tasks yet.</h1>
-          <p className="text-muted-foreground mt-6 max-w-md">
-            The worker builds one task per platform at 06:00. You can build them now. It needs an approved niche and posts collected in the last day and a half.
-          </p>
-          <div className="mt-8">
-            <BuildTaskForm label={`Build today's ${PLATFORMS.length} tasks`} />
-          </div>
+          <p className="eyebrow mb-3">{longDate(viewDate)}</p>
+          <h1 className="display text-6xl leading-[0.95] md:text-7xl">{isToday ? "No tasks yet." : "Nothing was built."}</h1>
+          {isToday ? (
+            <>
+              <p className="text-muted-foreground mt-6 max-w-md">
+                The worker builds one task per platform at 06:00, and catches up within minutes if the computer was asleep. You can also build them now. It needs an approved niche and posts collected in the last day and a half.
+              </p>
+              <div className="mt-8">
+                <BuildTaskForm label={`Build today's ${PLATFORMS.length} tasks`} />
+              </div>
+            </>
+          ) : (
+            <p className="mt-6">
+              <Link href="/" className="hover:text-signal underline underline-offset-4">
+                Back to today
+              </Link>
+            </p>
+          )}
         </section>
-        <Earlier tasks={recent} />
+        <History tasks={history} today={today} selectedDate={viewDate} />
       </div>
     );
   }
@@ -53,11 +68,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   if (!task) return null;
   const posted = todays.filter((t) => t.status !== "pending" && t.status !== "skipped" && t.status !== "expired").length;
 
-  const [source, analysis, outcomes, recent, niche] = await Promise.all([
+  const [source, analysis, outcomes, niche] = await Promise.all([
     repositories.posts.findById(task.sourcePostId),
     repositories.analyses.find(task.sourcePostId),
     repositories.learning.recentOutcomes(60),
-    repositories.tasks.listRecent(40),
     repositories.niche.getApproved(),
   ]);
   const recreationPrompt =
@@ -76,9 +90,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <p className="eyebrow">
             {longDate(task.date)} · {todays.length} of {PLATFORMS.length} platforms · {posted} posted
           </p>
-          {missing > 0 ? <BuildTaskForm label={`Build ${missing} missing`} compact /> : null}
+          {missing > 0 && isToday ? <BuildTaskForm label={`Build ${missing} missing`} compact /> : null}
         </div>
-        <PlatformStrip tasks={todays} selected={task.platform} />
+        {isToday ? null : (
+          <p className="bg-card rounded-md border px-4 py-3 text-sm">
+            You are looking at {longDate(viewDate)}.{" "}
+            <Link href={dayHref(today, today)} className="hover:text-signal font-medium underline underline-offset-4">
+              Back to today
+            </Link>
+          </p>
+        )}
+        <PlatformStrip tasks={todays} selected={task.platform} today={today} date={viewDate} />
       </section>
 
       <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr]">
@@ -88,7 +110,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             Make {withArticle(formatLabel(task.format).toLowerCase())} for <span className="text-signal italic">{platform}</span>.
           </h1>
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{STATUS_COPY[task.status] ?? task.status}</Badge>
+            <Badge variant="outline">{task.status === "pending" && !isToday ? "Not posted" : (STATUS_COPY[task.status] ?? task.status)}</Badge>
             {analysis ? <Badge variant="secondary">{analysis.hookType} hook</Badge> : null}
             {analysis ? <Badge variant="secondary">{analysis.topic}</Badge> : null}
           </div>
@@ -261,28 +283,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </Card>
         ) : null}
 
-        <Earlier tasks={recent.filter((t) => t.date !== today).slice(0, 8)} />
+        <History tasks={history} today={today} selectedDate={viewDate} />
       </aside>
       </div>
     </div>
-  );
-}
-
-function Earlier({ tasks }: { tasks: { id: string; date: string; platform: keyof typeof PLATFORM_LABEL; format: string; status: string }[] }) {
-  if (tasks.length === 0) return null;
-  return (
-    <section className="reveal" style={{ "--i": 4 } as React.CSSProperties}>
-      <h2 className="eyebrow mb-3">Earlier</h2>
-      <ul className="divide-border divide-y text-sm">
-        {tasks.map((t) => (
-          <li key={t.id} className="flex items-baseline justify-between gap-4 py-2.5">
-            <span>
-              {longDate(t.date)} <span className="text-muted-foreground">· {PLATFORM_LABEL[t.platform]}, {formatLabel(t.format).toLowerCase()}</span>
-            </span>
-            <span className="text-muted-foreground text-xs">{STATUS_COPY[t.status] ?? t.status}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

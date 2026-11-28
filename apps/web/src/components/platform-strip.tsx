@@ -2,20 +2,14 @@ import Link from "next/link";
 import { PLATFORMS, type Platform, type Task } from "@planner/domain";
 import { cn } from "@/lib/utils";
 import { PLATFORM_LABEL } from "@/lib/format";
+import { dayHref, taskState } from "@/lib/task-state";
 
-const stateOf = (task: Task | undefined): { label: string; dot: string } => {
-  if (!task) return { label: "No task", dot: "bg-border" };
-  if (task.status === "pending") return { label: "To do", dot: "bg-signal" };
-  if (task.status === "skipped" || task.status === "expired") return { label: "Skipped", dot: "bg-muted-foreground/50" };
-  return { label: "Posted", dot: "bg-ok" };
-};
-
-export function PlatformStrip({ tasks, selected }: { tasks: readonly Task[]; selected: Platform | null }) {
+export function PlatformStrip({ tasks, selected, today, date }: { tasks: readonly Task[]; selected: Platform | null; today: string; date: string }) {
   return (
     <nav aria-label="Platforms" className="reveal -mx-1 flex flex-wrap gap-2">
       {PLATFORMS.map((platform) => {
         const task = tasks.find((t) => t.platform === platform);
-        const state = stateOf(task);
+        const state = taskState(task, today);
         const active = platform === selected;
         const body = (
           <>
@@ -30,7 +24,7 @@ export function PlatformStrip({ tasks, selected }: { tasks: readonly Task[]; sel
         return task ? (
           <Link
             key={platform}
-            href={`/?platform=${platform}`}
+            href={dayHref(date, today, platform)}
             aria-current={active ? "page" : undefined}
             className={cn(base, active ? "border-foreground bg-card" : "hover:border-foreground/40")}
           >

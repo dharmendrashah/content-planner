@@ -110,6 +110,7 @@ export const createServices = (env: Env) => {
     collectPosts: new CollectPosts({ collectors, posts, snapshots, runs, niche, embedder, clock }),
     rankPosts,
     generateSamples,
+    clock,
     buildDailyTask: new BuildDailyTask({
       tasks,
       runs,
@@ -123,6 +124,7 @@ export const createServices = (env: Env) => {
       briefReviewer: new JudgedBriefReviewer(judge, () => niche.getApproved()),
       maxBriefAttempts: 3,
       samples: generateSamples,
+      timezone: env.SCHEDULE_TZ,
     }),
     expandNiche: new ExpandNiche(llm),
     recordPostedLink: new RecordPostedLink({ tasks, posts, snapshots, reader, embedder, scheduler, clock }),
