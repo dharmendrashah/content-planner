@@ -12,6 +12,9 @@ import type {
   StoredBrief,
   Task,
   TaskStatus,
+  User,
+  UserRole,
+  UserStatus,
 } from "@planner/domain";
 
 export interface StoredPost extends Post {
@@ -96,6 +99,8 @@ export interface CollectorRunRepository {
   record(run: CollectorRun): Promise<void>;
   /** Estimated rupees spent on collection by runs that finished at or after this time. */
   spentSince(since: Date): Promise<number>;
+  /** The same, summed over every user. */
+  spentSinceAllUsers(since: Date): Promise<number>;
   healthyPlatforms(): Promise<Set<Platform>>;
   latest(): Promise<CollectorRun[]>;
 }
@@ -195,4 +200,31 @@ export interface Enricher {
 
 export interface Clock {
   now(): Date;
+}
+
+export interface NewUser {
+  readonly email: string;
+  readonly name: string | null;
+  readonly role: UserRole;
+  readonly status: UserStatus;
+  readonly authentikId: string;
+}
+
+export interface UserPatch {
+  readonly authentikId?: string;
+  readonly name?: string | null;
+  readonly role?: UserRole;
+  readonly status?: UserStatus;
+  readonly lastSeenAt?: Date;
+  readonly timezone?: string;
+}
+
+export interface UserRepository {
+  findById(id: string): Promise<User | null>;
+  findByAuthentikId(sub: string): Promise<User | null>;
+  findByEmail(email: string): Promise<User | null>;
+  create(user: NewUser): Promise<User>;
+  update(id: string, patch: UserPatch): Promise<User>;
+  countActive(): Promise<number>;
+  list(): Promise<User[]>;
 }

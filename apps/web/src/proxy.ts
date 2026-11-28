@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
+import { SESSION_COOKIE, readSessionToken } from "@/lib/auth";
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const secret = process.env["SESSION_SECRET"] ?? "";
-  const valid = secret.length >= 32 && (await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value, secret, Date.now()));
-  if (valid) return NextResponse.next();
+  const userId = secret.length >= 32 ? await readSessionToken(request.cookies.get(SESSION_COOKIE)?.value, secret, Date.now()) : null;
+  if (userId) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -13,5 +13,5 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico|fonts).*)"],
+  matcher: ["/((?!login|auth/|_next/static|_next/image|favicon.ico|fonts).*)"],
 };

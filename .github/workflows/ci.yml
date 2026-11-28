@@ -22,7 +22,6 @@ jobs:
           DATABASE_URL: postgres://ci:ci@localhost:5432/ci
           SCRAPLING_MCP_AUTH_TOKEN: ci
           GOOGLE_GENERATIVE_AI_API_KEY: ci
-          ADMIN_PASSWORD: ci-password
           SESSION_SECRET: 0123456789abcdef0123456789abcdef
 
   images:
@@ -51,7 +50,6 @@ jobs:
           DATABASE_URL: postgres://ci:ci@localhost:5432/ci
           SCRAPLING_MCP_AUTH_TOKEN: ci
           GOOGLE_GENERATIVE_AI_API_KEY: ci
-          ADMIN_PASSWORD: ci-password
           SESSION_SECRET: 0123456789abcdef0123456789abcdef
       - run: sh scripts/functions/build-web.sh
       - run: node scripts/functions/build-worker.mjs
@@ -59,7 +57,7 @@ jobs:
         run: |
           cd dist/web-fn
           npm install --omit=dev --silent
-          ADMIN_PASSWORD=ci-password SESSION_SECRET=0123456789abcdef0123456789abcdef DATABASE_URL=postgres://x:x@127.0.0.1:1/x \
+          SESSION_SECRET=0123456789abcdef0123456789abcdef DATABASE_URL=postgres://x:x@127.0.0.1:1/x \
             SCRAPLING_MCP_AUTH_TOKEN=x GOOGLE_GENERATIVE_AI_API_KEY=x npx functions-framework --target=web --port=8081 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8081/login && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/login)" = 200

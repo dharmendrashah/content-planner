@@ -1,4 +1,4 @@
-import { desc, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { type Platform, PlatformSchema } from "@planner/domain";
 import { COLLECTOR_STATUSES, type Clock, type CollectorRun, type CollectorRunRepository } from "@planner/application";
 import { z } from "zod";
@@ -12,10 +12,12 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    private readonly userId: string,
   ) {}
 
   async record(run: CollectorRun): Promise<void> {
     await this.db.insert(collectorRuns).values({
+      userId: this.userId,
       platform: run.platform,
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
@@ -31,7 +33,7 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
     const [row] = await this.db
       .select({ total: sql<string>`coalesce(sum(${collectorRuns.costInr}), 0)` })
       .from(collectorRuns)
-      .where(gte(collectorRuns.finishedAt, since));
+      .where(and(eq(collectorRuns.userId, this.userId), gte(collectorRuns.finishedAt, since)));
     return Number(row?.total ?? 0);
   }
 
@@ -39,6 +41,7 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
     const rows = await this.db
       .selectDistinctOn([collectorRuns.platform])
       .from(collectorRuns)
+      .where(eq(collectorRuns.userId, this.userId))
       .orderBy(collectorRuns.platform, desc(collectorRuns.finishedAt));
     return rows.map((r) => ({
       platform: PlatformSchema.parse(r.platform),
@@ -52,10 +55,19 @@ export class DrizzleCollectorRunRepository implements CollectorRunRepository {
     }));
   }
 
+  async spentSinceAllUsers(since: Date): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<string>`coalesce(sum(${collectorRuns.costInr}), 0)` })
+      .from(collectorRuns)
+      .where(gte(collectorRuns.finishedAt, since));
+    return Number(row?.total ?? 0);
+  }
+
   async healthyPlatforms(): Promise<Set<Platform>> {
     const rows = await this.db
       .selectDistinctOn([collectorRuns.platform])
       .from(collectorRuns)
+      .where(eq(collectorRuns.userId, this.userId))
       .orderBy(collectorRuns.platform, desc(collectorRuns.finishedAt));
     const cutoff = this.clock.now().getTime() - MAX_AGE_MS;
     return new Set(

@@ -20,13 +20,36 @@ export const EMBEDDING_DIMENSIONS = 384;
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-export const nicheProfiles = pgTable("niche_profiles", {
+export const users = pgTable("users", {
   id: id(),
+  /** The `sub` of the Authentik account. Empty until the person first signs in (the owner is created ahead of that). */
+  authentikId: text("authentik_id").unique(),
+  email: text("email").notNull().unique(),
+  name: text("name"),
+  role: text("role").notNull().default("user"),
+  status: text("status").notNull().default("active"),
+  timezone: text("timezone").notNull().default("UTC"),
+  createdAt: createdAt(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+});
+
+const userId = () =>
+  uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" });
+
+export const nicheProfiles = pgTable(
+  "niche_profiles",
+  {
+  id: id(),
+  userId: userId(),
   version: integer("version").notNull(),
   profile: jsonb("profile").notNull(),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+  },
+  (t) => [index("niche_profiles_user_idx").on(t.userId, t.version)],
+);
 
 export const accounts = pgTable(
   "accounts",
@@ -64,6 +87,21 @@ export const posts = pgTable(
   ],
 );
 
+/** Which posts are in a person's pool. The posts themselves are shared, so one corpus serves everyone. */
+export const userPosts = pgTable(
+  "user_posts",
+  {
+    userId: userId(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    /** collected: found by this person's niche collection. own: posted by this person. */
+    kind: text("kind").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] }), index("user_posts_user_kind_idx").on(t.userId, t.kind)],
+);
+
 export const postMetricSnapshots = pgTable(
   "post_metric_snapshots",
   {
@@ -80,18 +118,26 @@ export const postMetricSnapshots = pgTable(
   (t) => [index("snapshots_post_time_idx").on(t.postId, t.capturedAt)],
 );
 
-export const postAnalyses = pgTable("post_analyses", {
-  postId: uuid("post_id").primaryKey().references(() => posts.id, { onDelete: "cascade" }),
-  hookType: text("hook_type").notNull(),
-  format: text("format").notNull(),
-  topic: text("topic").notNull(),
-  mechanism: text("mechanism"),
-  scores: jsonb("scores").notNull(),
-  createdAt: createdAt(),
-});
+export const postAnalyses = pgTable(
+  "post_analyses",
+  {
+    userId: userId(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    hookType: text("hook_type").notNull(),
+    format: text("format").notNull(),
+    topic: text("topic").notNull(),
+    mechanism: text("mechanism"),
+    scores: jsonb("scores").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.postId] })],
+);
 
 export const playbooks = pgTable("playbooks", {
   id: id(),
+  userId: userId(),
   version: integer("version").notNull(),
   content: text("content").notNull(),
   derivedFromRange: text("derived_from_range"),
@@ -103,6 +149,7 @@ export const tasks = pgTable(
   "tasks",
   {
     id: id(),
+    userId: userId(),
     date: text("date").notNull(),
     platform: text("platform").notNull(),
     format: text("format").notNull(),
@@ -114,13 +161,14 @@ export const tasks = pgTable(
     skipReason: text("skip_reason"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("tasks_date_platform_idx").on(t.date, t.platform)],
+  (t) => [uniqueIndex("tasks_user_date_platform_idx").on(t.userId, t.date, t.platform)],
 );
 
 export const collectorRuns = pgTable(
   "collector_runs",
   {
     id: id(),
+    userId: userId(),
     platform: text("platform").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true }).notNull(),
@@ -130,7 +178,7 @@ export const collectorRuns = pgTable(
     error: text("error"),
     costInr: numeric("cost_inr", { precision: 10, scale: 2 }).notNull().default("0"),
   },
-  (t) => [index("collector_runs_platform_time_idx").on(t.platform, t.finishedAt)],
+  (t) => [index("collector_runs_user_platform_time_idx").on(t.userId, t.platform, t.finishedAt)],
 );
 
 export const outcomes = pgTable(

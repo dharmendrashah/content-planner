@@ -1,42 +1,32 @@
-import { CatchUpDaily } from "@planner/application";
-import { createServices, DEFAULT_SCHEDULE, parseEnv, registerJobs, startBoss } from "@planner/infrastructure";
-import { createHandlers, createLog } from "./handlers";
+import { createServices, parseEnv } from "@planner/infrastructure";
+import { createLog } from "./handlers";
+import { DEFAULT_TICK, createTick } from "./tick";
 
 const log = createLog();
 
-const main = async (): Promise<void> => {
+const main = (): void => {
   const env = parseEnv(process.env);
   const services = createServices(env);
-  const boss = await startBoss(env.DATABASE_URL);
-  const handlers = createHandlers(services, log);
+  const tick = createTick(services, env.DATABASE_URL, DEFAULT_TICK, log);
 
-  await registerJobs(boss, handlers, { ...DEFAULT_SCHEDULE, timezone: env.SCHEDULE_TZ });
-
-  // Cron ticks that fire while the laptop is asleep are lost, so check again every few minutes.
-  const catchUp = new CatchUpDaily({
-    tasks: services.repositories.tasks,
-    runs: services.repositories.runs,
-    clock: services.clock,
-    timezone: env.SCHEDULE_TZ,
-    collect: (platform) => handlers.collect(platform),
-    build: () => handlers.buildDailyTask(),
-  });
-  const runCatchUp = async (): Promise<void> => {
+  // The same pass the cloud scheduler runs, every few minutes. A pass missed while the laptop sleeps is made up on the next.
+  const runTick = async (): Promise<void> => {
     try {
-      const result = await catchUp.execute();
-      if (result.ran) log("caught up after a missed schedule", { collected: result.collected, failed: result.failed });
+      const result = await tick();
+      if (result.tracking.completed + result.tracking.failed > 0 || result.users.some((u) => u.daily.ran || u.playbook)) {
+        log("tick finished", result);
+      }
     } catch (error) {
-      console.error("catch-up failed", error);
+      console.error("tick failed", error);
     }
   };
-  const timer = setInterval(() => void runCatchUp(), 5 * 60_000);
-  void runCatchUp();
-  log("worker started", { timezone: env.SCHEDULE_TZ });
+  const timer = setInterval(() => void runTick(), 5 * 60_000);
+  void runTick();
+  log("worker started");
 
   const shutdown = async (): Promise<void> => {
     clearInterval(timer);
     log("worker stopping");
-    await boss.stop();
     await services.close();
     process.exit(0);
   };
@@ -44,7 +34,9 @@ const main = async (): Promise<void> => {
   process.on("SIGINT", () => void shutdown());
 };
 
-main().catch((error: unknown) => {
+try {
+  main();
+} catch (error) {
   console.error(error);
   process.exit(1);
-});
+}

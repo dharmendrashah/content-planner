@@ -1,4 +1,4 @@
-import { createRng } from "@planner/domain";
+import { createRng, type User } from "@planner/domain";
 import {
   AgentTools,
   BuildDailyTask,
@@ -8,6 +8,7 @@ import {
   LlmJudge,
   GenerateSamples,
   GradedRankPosts,
+  SignInUser,
   JudgedSampleReviewer,
   PostGrader,
   WriteSamples,
@@ -41,6 +42,7 @@ import {
   DrizzlePostRepository,
   DrizzleSnapshotRepository,
   DrizzleTaskRepository,
+  DrizzleUserRepository,
 } from "./db/repositories";
 import { createEmbedder } from "./embeddings/factory";
 import { ScraplingEnricher } from "./enrichment/enricher";
@@ -56,14 +58,16 @@ export const createServices = (env: Env) => {
   const { db } = handle;
   const clock = systemClock;
 
-  const posts = new DrizzlePostRepository(db);
+  // Shared by everyone: accounts, the one corpus of posts' metrics, and the clients that talk to other services.
+  const users = new DrizzleUserRepository(db, env.SCHEDULE_TZ);
   const snapshots = new DrizzleSnapshotRepository(db);
-  const analyses = new DrizzleAnalysisRepository(db);
-  const niche = new DrizzleNicheRepository(db);
-  const runs = new DrizzleCollectorRunRepository(db, clock);
-  const tasks = new DrizzleTaskRepository(db);
-  const playbooks = new DrizzlePlaybookRepository(db);
-  const learning = new DrizzleLearningRepository(db);
+  const signIn = new SignInUser({
+    users,
+    ownerEmail: env.OWNER_EMAIL ?? "",
+    adminGroup: env.ADMIN_GROUP,
+    maxUsers: env.MAX_USERS,
+    clock,
+  });
 
   const scraper = new LazyScraper(env.SCRAPLING_MCP_URL, env.SCRAPLING_MCP_AUTH_TOKEN);
   const embedder = createEmbedder(env);
@@ -87,69 +91,94 @@ export const createServices = (env: Env) => {
   const judge = new LlmJudge(createGeminiClient(env.JUDGE_MODEL), 7, () => clock.now());
 
   const reader = mindcase ? new MindcasePostReader(mindcase) : new PlatformPostReader(scraper, clock, (platform) => state(platform), redditHttp);
-  const scheduler = new LazyTrackingScheduler(() => startBossClient(env.DATABASE_URL));
+  const startQueue = () => startBossClient(env.DATABASE_URL);
 
-  const rankPosts = new GradedRankPosts({
-    posts,
-    analyses,
-    niche,
-    grader: new PostGrader(llm),
-    clock,
-    config: { similarityThreshold: embedder.duplicateThreshold },
-  });
-  const generateSamples = new GenerateSamples({
-    tasks,
-    posts,
-    analyses,
-    niche,
-    writer: new WriteSamples({ llm, reviewer: new JudgedSampleReviewer(judge, () => niche.getApproved()) }),
-  });
+  /** Everything one person's work needs. Each repository is bound to that person, so nothing here can read another's data. */
+  const buildFor = ({ id: userId, timezone }: Pick<User, "id" | "timezone">) => {
+    const posts = new DrizzlePostRepository(db, userId);
+    const analyses = new DrizzleAnalysisRepository(db, userId);
+    const niche = new DrizzleNicheRepository(db, userId);
+    const runs = new DrizzleCollectorRunRepository(db, clock, userId);
+    const tasks = new DrizzleTaskRepository(db, userId);
+    const playbooks = new DrizzlePlaybookRepository(db, userId);
+    const learning = new DrizzleLearningRepository(db, userId);
+    const scheduler = new LazyTrackingScheduler(startQueue, userId);
 
-  return {
-    handle,
-    repositories: { posts, snapshots, analyses, niche, runs, tasks, playbooks, learning },
-    collectPosts: new CollectPosts({
-      collectors,
+    const rankPosts = new GradedRankPosts({
       posts,
-      snapshots,
-      runs,
+      analyses,
       niche,
-      embedder,
+      grader: new PostGrader(llm),
       clock,
-      ...(mindcase
-        ? {
-            // Plan the day's record limits at 75% of the budget. The rest is room for the paid reads that track posts you publish.
-            limitPerPlatform: planQuotas({ budgetInr: env.MINDCASE_DAILY_BUDGET_INR * 0.75 }),
-            dailyBudgetInr: env.MINDCASE_DAILY_BUDGET_INR,
-          }
-        : {}),
-    }),
-    rankPosts,
-    generateSamples,
-    clock,
-    buildDailyTask: new BuildDailyTask({
+      config: { similarityThreshold: embedder.duplicateThreshold },
+    });
+    const generateSamples = new GenerateSamples({
       tasks,
-      runs,
+      posts,
+      analyses,
       niche,
-      playbooks,
-      ranker: rankPosts,
-      enricher: new ScraplingEnricher(redditHttp),
-      llm,
-      rng: createRng(Date.now()),
+      writer: new WriteSamples({ llm, reviewer: new JudgedSampleReviewer(judge, () => niche.getApproved()) }),
+    });
+
+    return {
+      userId,
+      repositories: { posts, snapshots, analyses, niche, runs, tasks, playbooks, learning },
+      collectPosts: new CollectPosts({
+        collectors,
+        posts,
+        snapshots,
+        runs,
+        niche,
+        embedder,
+        clock,
+        ...(mindcase
+          ? {
+              // Plan the day's record limits at 75% of the budget. The rest is room for the paid reads that track posts you publish.
+              limitPerPlatform: planQuotas({ budgetInr: env.MINDCASE_DAILY_BUDGET_INR * 0.75 }),
+              dailyBudgetInr: env.MINDCASE_DAILY_BUDGET_INR,
+              globalDailyBudgetInr: env.GLOBAL_DAILY_BUDGET_INR,
+            }
+          : {}),
+      }),
+      rankPosts,
+      generateSamples,
       clock,
-      briefReviewer: new JudgedBriefReviewer(judge, () => niche.getApproved()),
-      maxBriefAttempts: 3,
-      samples: generateSamples,
-      timezone: env.SCHEDULE_TZ,
-    }),
-    expandNiche: new ExpandNiche(llm),
-    recordPostedLink: new RecordPostedLink({ tasks, posts, snapshots, reader, embedder, scheduler, clock }),
-    skipTask: new SkipTask(tasks),
-    trackPostMetrics: new TrackPostMetrics({ tasks, posts, snapshots, reader, clock }),
-    updatePlaybook: new UpdatePlaybook({ learning, playbooks, llm, clock }),
-    agentTools: new AgentTools({ posts, learning, playbooks, embedder, clock }),
-    close: () => handle.close(),
+      buildDailyTask: new BuildDailyTask({
+        tasks,
+        runs,
+        niche,
+        playbooks,
+        ranker: rankPosts,
+        enricher: new ScraplingEnricher(redditHttp),
+        llm,
+        rng: createRng(Date.now()),
+        clock,
+        briefReviewer: new JudgedBriefReviewer(judge, () => niche.getApproved()),
+        maxBriefAttempts: 3,
+        samples: generateSamples,
+        timezone,
+      }),
+      expandNiche: new ExpandNiche(llm),
+      recordPostedLink: new RecordPostedLink({ tasks, posts, snapshots, reader, embedder, scheduler, clock }),
+      skipTask: new SkipTask(tasks),
+      trackPostMetrics: new TrackPostMetrics({ tasks, posts, snapshots, reader, clock }),
+      updatePlaybook: new UpdatePlaybook({ learning, playbooks, llm, clock }),
+      agentTools: new AgentTools({ posts, learning, playbooks, embedder, clock }),
+    };
   };
+
+  const cache = new Map<string, ReturnType<typeof buildFor>>();
+  const forUser = (user: Pick<User, "id" | "timezone">): ReturnType<typeof buildFor> => {
+    const key = `${user.id}:${user.timezone}`;
+    const found = cache.get(key);
+    if (found) return found;
+    const built = buildFor(user);
+    cache.set(key, built);
+    return built;
+  };
+
+  return { handle, clock, users, signIn, forUser, close: () => handle.close() };
 };
 
 export type Services = ReturnType<typeof createServices>;
+export type UserServices = ReturnType<Services["forUser"]>;

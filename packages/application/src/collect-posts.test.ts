@@ -142,6 +142,16 @@ describe("CollectPosts", () => {
       expect(result.map((r) => [r.platform, r.status])).toEqual([["reddit", "ok"], ["x", "budget_reached"]]);
     });
 
+    it("stops everyone once all users together have used the global budget, even if this user has room", async () => {
+      const reddit = new ScriptedCollector("reddit", empty, 0.5);
+      const { useCase, runs } = setup([reddit], true, { dailyBudgetInr: 10, globalDailyBudgetInr: 100, limitPerPlatform: 5 });
+      runs.otherUsersSpentInr = 99;
+      const result = await useCase.execute();
+      expect(reddit.calls).toBe(0);
+      expect(result[0]).toMatchObject({ status: "budget_reached" });
+      expect(result[0]?.error).toContain("all users");
+    });
+
     it("counts only the last 24 hours, so yesterday's spending does not block today", async () => {
       const reddit = new ScriptedCollector("reddit", empty, 0.5);
       const { useCase, runs } = setup([reddit], true, { dailyBudgetInr: 10, limitPerPlatform: 5 });

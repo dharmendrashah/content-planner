@@ -25,3 +25,17 @@ export class BriefTooCloseError extends Error {
     this.name = "BriefTooCloseError";
   }
 }
+
+export class AccountSuspendedError extends Error {
+  constructor() {
+    super("This account has been suspended.");
+    this.name = "AccountSuspendedError";
+  }
+}
+
+export class EmailInUseError extends Error {
+  constructor() {
+    super("That email already belongs to a different account.");
+    this.name = "EmailInUseError";
+  }
+}

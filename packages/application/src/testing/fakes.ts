@@ -1,4 +1,4 @@
-import { cosine, type ArmStats, type Horizon, type Metrics, type NicheProfile, type OutcomeRow, type Platform, type Post, type Sample, type Task, type TaskStatus } from "@planner/domain";
+import { cosine, type ArmStats, type Horizon, type Metrics, type NicheProfile, type OutcomeRow, type Platform, type Post, type Sample, type Task, type TaskStatus, type User, type UserStatus } from "@planner/domain";
 import type {
   AnalysisRepository,
   Clock,
@@ -18,6 +18,9 @@ import type {
   TrackingJob,
   TrackingScheduler,
   NewTask,
+  NewUser,
+  UserPatch,
+  UserRepository,
   NicheRepository,
   PostAnalysis,
   PostRepository,
@@ -104,6 +107,8 @@ export class InMemoryNiche implements NicheRepository {
 
 export class InMemoryRuns implements CollectorRunRepository {
   readonly runs: CollectorRun[] = [];
+  /** What other users have spent in the last 24 hours, for the global budget. */
+  otherUsersSpentInr = 0;
   constructor(private readonly healthy: Platform[] = []) {}
   record(run: CollectorRun): Promise<void> {
     this.runs.push(run);
@@ -111,6 +116,9 @@ export class InMemoryRuns implements CollectorRunRepository {
   }
   spentSince(since: Date): Promise<number> {
     return Promise.resolve(this.runs.filter((r) => r.finishedAt >= since).reduce((sum, r) => sum + (r.costInr ?? 0), 0));
+  }
+  async spentSinceAllUsers(since: Date): Promise<number> {
+    return (await this.spentSince(since)) + this.otherUsersSpentInr;
   }
   healthyPlatforms(): Promise<Set<Platform>> {
     return Promise.resolve(new Set(this.healthy));
@@ -310,3 +318,54 @@ export const niche: NicheProfile = {
   audience: "solo founders",
   voiceNotes: "plain and direct",
 };
+
+export class InMemoryUsers implements UserRepository {
+  private users: User[];
+  constructor(seed: Partial<User>[] = []) {
+    this.users = seed.map((u, i) => ({
+      id: `user-${i + 1}`,
+      email: `user${i + 1}@example.com`,
+      name: null,
+      role: "user",
+      status: "active",
+      timezone: "UTC",
+      authentikId: null,
+      createdAt: new Date(0),
+      lastSeenAt: null,
+      ...u,
+    }));
+  }
+  all(): User[] {
+    return this.users;
+  }
+  setStatus(id: string, status: UserStatus): void {
+    this.users = this.users.map((u) => (u.id === id ? { ...u, status } : u));
+  }
+  findById(id: string): Promise<User | null> {
+    return Promise.resolve(this.users.find((u) => u.id === id) ?? null);
+  }
+  findByAuthentikId(sub: string): Promise<User | null> {
+    return Promise.resolve(this.users.find((u) => u.authentikId === sub) ?? null);
+  }
+  findByEmail(email: string): Promise<User | null> {
+    return Promise.resolve(this.users.find((u) => u.email === email) ?? null);
+  }
+  create(user: NewUser): Promise<User> {
+    const created: User = { ...user, id: `user-${this.users.length + 1}`, timezone: "UTC", createdAt: new Date(0), lastSeenAt: null };
+    this.users.push(created);
+    return Promise.resolve(created);
+  }
+  update(id: string, patch: UserPatch): Promise<User> {
+    const current = this.users.find((u) => u.id === id);
+    if (!current) return Promise.reject(new Error(`No user ${id}`));
+    const next: User = { ...current, ...patch };
+    this.users = this.users.map((u) => (u.id === id ? next : u));
+    return Promise.resolve(next);
+  }
+  countActive(): Promise<number> {
+    return Promise.resolve(this.users.filter((u) => u.status === "active").length);
+  }
+  list(): Promise<User[]> {
+    return Promise.resolve([...this.users]);
+  }
+}

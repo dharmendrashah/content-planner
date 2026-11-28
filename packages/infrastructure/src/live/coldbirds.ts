@@ -31,7 +31,7 @@ import { MindcaseCollector } from "../mindcase/collector";
 import { GeminiLlmClient } from "../llm/gemini";
 import { LocalEmbedder } from "../embeddings/local";
 import { DrizzleAnalysisRepository, DrizzleCollectorRunRepository, DrizzleNicheRepository, DrizzlePostRepository, DrizzleSnapshotRepository } from "../db/repositories";
-import { startTestDatabase } from "../db/testing";
+import { createTestUser, startTestDatabase } from "../db/testing";
 import { type FinalPick, type StepRecord, renderReport } from "./report";
 import { loadSecrets } from "./secrets";
 
@@ -95,11 +95,12 @@ const main = async (): Promise<void> => {
   log(`Mindcase balance $${balanceBefore.toFixed(3)}`);
 
   const db = await startTestDatabase();
-  const posts = new DrizzlePostRepository(db.db);
+  const uid = await createTestUser(db.db);
+  const posts = new DrizzlePostRepository(db.db, uid);
   const snapshots = new DrizzleSnapshotRepository(db.db);
-  const analyses = new DrizzleAnalysisRepository(db.db);
-  const nicheRepo = new DrizzleNicheRepository(db.db);
-  const runs = new DrizzleCollectorRunRepository(db.db, { now: () => new Date() });
+  const analyses = new DrizzleAnalysisRepository(db.db, uid);
+  const nicheRepo = new DrizzleNicheRepository(db.db, uid);
+  const runs = new DrizzleCollectorRunRepository(db.db, { now: () => new Date() }, uid);
   const embedder = new LocalEmbedder();
   const steps: StepRecord[] = [];
   const artifacts: Record<string, unknown> = {};

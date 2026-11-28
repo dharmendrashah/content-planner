@@ -34,7 +34,6 @@ jobs:
           DATABASE_URL: postgres://build:build@localhost:5432/build
           SCRAPLING_MCP_AUTH_TOKEN: build
           GOOGLE_GENERATIVE_AI_API_KEY: build
-          ADMIN_PASSWORD: build-password
           SESSION_SECRET: 0123456789abcdef0123456789abcdef
       - name: Publish the release
         env:

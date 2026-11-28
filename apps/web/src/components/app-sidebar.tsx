@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
-import { BookOpen, CalendarCheck, ChartColumn, HeartPulse, LogOut, NotebookPen, Sparkles, Target } from "lucide-react";
+import { BookOpen, CalendarCheck, ChartColumn, HeartPulse, LogOut, NotebookPen, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { NavMain, type NavItem } from "@/components/nav-main";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
@@ -19,7 +19,15 @@ const LEARN: readonly NavItem[] = [
   { title: "Health", url: "/health", icon: HeartPulse },
 ];
 
-export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
+const ADMIN: readonly NavItem[] = [{ title: "Users", url: "/admin", icon: ShieldCheck }];
+
+export interface Me {
+  readonly name: string;
+  readonly email: string;
+  readonly role: string;
+}
+
+export function AppSidebar({ me, ...props }: ComponentProps<typeof Sidebar> & { me: Me }) {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -37,9 +45,16 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <NavMain label="Work" items={WORK} />
         <NavMain label="Learn" items={LEARN} />
+        {me.role === "admin" ? <NavMain label="Admin" items={ADMIN} /> : null}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <div className="px-2 py-1.5 text-sm leading-tight">
+              <div className="truncate font-medium">{me.name}</div>
+              {me.name !== me.email ? <div className="text-muted-foreground truncate text-xs">{me.email}</div> : null}
+            </div>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <form action={logoutAction}>
               <SidebarMenuButton type="submit">

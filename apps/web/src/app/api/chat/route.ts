@@ -1,10 +1,11 @@
 import { google } from "@ai-sdk/google";
 import { convertToModelMessages, createUIMessageStreamResponse, safeValidateUIMessages, stepCountIs, streamText, tool, toUIMessageStream } from "ai";
 import { PlatformSchema } from "@planner/domain";
+import type { UserServices } from "@planner/infrastructure";
 import { z } from "zod";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import librarySpec from "@/lib/openui/library.spec.json";
-import { getServices } from "@/lib/services";
+import { findSession } from "@/lib/current-user";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -24,8 +25,7 @@ const SYSTEM = generateSystemPrompt({
   },
 });
 
-const createTools = () => {
-  const { agentTools } = getServices();
+const createTools = (agentTools: UserServices["agentTools"]) => {
   return {
     findSimilarPosts: tool({
       description: "Find collected posts whose text is closest in meaning to the given text.",
@@ -52,8 +52,10 @@ const createTools = () => {
 };
 
 export async function POST(request: Request): Promise<Response> {
+  const session = await findSession();
+  if (!session) return Response.json({ error: "Not signed in" }, { status: 401 });
   const body = (await request.json().catch(() => null)) as { messages?: unknown } | null;
-  const tools = createTools();
+  const tools = createTools(session.services.agentTools);
   const validated = await safeValidateUIMessages({ messages: body?.messages });
   if (!validated.success || validated.data.length === 0 || validated.data.length > MAX_MESSAGES) {
     return Response.json({ error: "Send { messages: UIMessage[] } with between 1 and 40 messages." }, { status: 400 });

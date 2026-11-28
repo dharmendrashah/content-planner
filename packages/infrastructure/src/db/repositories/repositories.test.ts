@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import type { Post } from "@planner/domain";
-import { startTestDatabase, type TestDatabase } from "../testing";
+import { createTestUser, startTestDatabase, type TestDatabase } from "../testing";
 import {
   DrizzleAnalysisRepository,
   DrizzleCollectorRunRepository,
@@ -23,10 +23,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await database.stop();
 });
+let uid: string;
 beforeEach(async () => {
   await database.db.execute(
-    sql`TRUNCATE posts, niche_profiles, collector_runs, playbooks, tasks, post_metric_snapshots, post_analyses, task_outcomes CASCADE`,
+    sql`TRUNCATE users, posts, niche_profiles, collector_runs, playbooks, tasks, post_metric_snapshots, post_analyses, task_outcomes CASCADE`,
   );
+  uid = await createTestUser(database.db);
 });
 
 const vec = (...head: number[]): number[] => [...head, ...new Array<number>(384 - head.length).fill(0)];
@@ -47,7 +49,7 @@ const post = (overrides: Partial<Post> = {}): Post => ({
 
 describe("DrizzlePostRepository", () => {
   it("upserts idempotently and keeps an existing embedding when none is supplied", async () => {
-    const repo = new DrizzlePostRepository(database.db);
+    const repo = new DrizzlePostRepository(database.db, uid);
     const first = await repo.upsert(post(), { model: "m", vector: vec(1) });
     const second = await repo.upsert(post({ text: "edited" }), null);
     expect(second.id).toBe(first.id);
@@ -58,7 +60,7 @@ describe("DrizzlePostRepository", () => {
   });
 
   it("returns the latest snapshot metrics, and snapshots are append-only", async () => {
-    const posts = new DrizzlePostRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
     const snaps = new DrizzleSnapshotRepository(database.db);
     const stored = await posts.upsert(post(), null);
     await snaps.append(stored.id, new Date("2026-11-26T13:00:00Z"), { likes: 5 });
@@ -70,7 +72,7 @@ describe("DrizzlePostRepository", () => {
   });
 
   it("lists collected posts since a date, excluding own posts", async () => {
-    const repo = new DrizzlePostRepository(database.db);
+    const repo = new DrizzlePostRepository(database.db, uid);
     await repo.upsert(post({ externalId: "new" }), null);
     await repo.upsert(post({ externalId: "old", postedAt: new Date("2026-10-01T00:00:00Z") }), null);
     await repo.upsert(post({ externalId: "mine", source: "own" }), null);
@@ -83,8 +85,8 @@ describe("DrizzlePostRepository", () => {
 
 describe("DrizzleAnalysisRepository", () => {
   it("saves and overwrites an analysis", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleAnalysisRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleAnalysisRepository(database.db, uid);
     const stored = await posts.upsert(post(), null);
     await repo.save({ postId: stored.id, hookType: "a", format: "f", topic: "t", scores: { nicheFit: 5 } });
     await repo.save({ postId: stored.id, hookType: "b", format: "f", topic: "t", scores: { nicheFit: 6 } });
@@ -104,7 +106,7 @@ describe("DrizzleNicheRepository", () => {
     voiceNotes: "v",
   };
   it("returns null until a profile is approved, then the latest approved", async () => {
-    const repo = new DrizzleNicheRepository(database.db);
+    const repo = new DrizzleNicheRepository(database.db, uid);
     await repo.save(profile, false);
     expect(await repo.getApproved()).toBeNull();
     await repo.save({ ...profile, keywords: ["one"] }, true);
@@ -115,7 +117,7 @@ describe("DrizzleNicheRepository", () => {
 
 describe("DrizzleCollectorRunRepository", () => {
   it("treats a platform as healthy only after a recent ok run with items", async () => {
-    const repo = new DrizzleCollectorRunRepository(database.db, { now: () => now });
+    const repo = new DrizzleCollectorRunRepository(database.db, { now: () => now }, uid);
     const run = (platform: "reddit" | "x" | "tiktok" | "instagram", status: "ok" | "failed", items: number, ageHours: number) =>
       repo.record({
         platform,
@@ -134,7 +136,7 @@ describe("DrizzleCollectorRunRepository", () => {
   });
 
   it("uses only the latest run per platform", async () => {
-    const repo = new DrizzleCollectorRunRepository(database.db, { now: () => now });
+    const repo = new DrizzleCollectorRunRepository(database.db, { now: () => now }, uid);
     const base = { platform: "reddit", itemCount: 5, invalidCount: 0, error: null } as const;
     await repo.record({ ...base, status: "ok", startedAt: new Date(now.getTime() - 7_200_000), finishedAt: new Date(now.getTime() - 7_200_000) });
     await repo.record({ ...base, status: "needs_login", startedAt: new Date(now.getTime() - 3_600_000), finishedAt: new Date(now.getTime() - 3_600_000) });
@@ -154,8 +156,8 @@ describe("DrizzleTaskRepository", () => {
   };
 
   it("stores one task per platform per date and reports used sources", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleTaskRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleTaskRepository(database.db, uid);
     const src = await posts.upsert(post(), null);
     const created = await repo.insert({ date: "2026-11-27", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
     expect(created.status).toBe("pending");
@@ -171,8 +173,8 @@ describe("DrizzleTaskRepository", () => {
   });
 
   it("builds arm stats for every platform/format, rewarding by outcome", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleTaskRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleTaskRepository(database.db, uid);
     const src = await posts.upsert(post(), null);
     const t = await repo.insert({ date: "2026-11-20", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
     await database.db.update(tasks).set({ status: "measured" });
@@ -186,8 +188,8 @@ describe("DrizzleTaskRepository", () => {
   });
 
   it("counts a posted task without an outcome as one neutral pull", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleTaskRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleTaskRepository(database.db, uid);
     const src = await posts.upsert(post(), null);
     await repo.insert({ date: "2026-11-21", platform: "x", format: "thread", sourcePostId: src.id, brief, playbookId: null });
     await database.db.update(tasks).set({ status: "posted" });
@@ -198,11 +200,11 @@ describe("DrizzleTaskRepository", () => {
 
 describe("DrizzlePlaybookRepository", () => {
   it("returns the active playbook", async () => {
-    const repo = new DrizzlePlaybookRepository(database.db);
+    const repo = new DrizzlePlaybookRepository(database.db, uid);
     expect(await repo.getActive()).toBeNull();
     await database.db.insert(playbooks).values([
-      { version: 1, content: "old", active: false },
-      { version: 2, content: "current", active: true },
+      { userId: uid, version: 1, content: "old", active: false },
+      { userId: uid, version: 2, content: "current", active: true },
     ]);
     expect((await repo.getActive())?.content).toBe("current");
   });
@@ -210,7 +212,7 @@ describe("DrizzlePlaybookRepository", () => {
 
 describe("DrizzlePostRepository.findSimilar", () => {
   it("returns nearest posts of the same model, optionally filtered by platform", async () => {
-    const repo = new DrizzlePostRepository(database.db);
+    const repo = new DrizzlePostRepository(database.db, uid);
     await repo.upsert(post({ externalId: "n1", text: "near" }), { model: "m", vector: vec(1, 0.1) });
     await repo.upsert(post({ externalId: "f1", text: "far" }), { model: "m", vector: vec(0, 1) });
     await repo.upsert(post({ externalId: "o1", text: "other model" }), { model: "other", vector: vec(1, 0) });
@@ -234,12 +236,12 @@ describe("task lifecycle and learning", () => {
   };
 
   it("moves a task through posted, outcome and learned, and exposes outcome rows with source features", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleTaskRepository(database.db);
-    const learning = new DrizzleLearningRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleTaskRepository(database.db, uid);
+    const learning = new DrizzleLearningRepository(database.db, uid);
     const src = await posts.upsert(post(), null);
     const mine = await posts.upsert(post({ source: "own", externalId: "mine" }), null);
-    await database.db.insert(postAnalyses).values({ postId: src.id, hookType: "contrarian", format: "text", topic: "shipping", scores: {} });
+    await database.db.insert(postAnalyses).values({ userId: uid, postId: src.id, hookType: "contrarian", format: "text", topic: "shipping", scores: {} });
     const task = await repo.insert({ date: "2026-11-22", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
 
     await repo.markPosted(task.id, mine.id);
@@ -259,9 +261,9 @@ describe("task lifecycle and learning", () => {
   });
 
   it("stores sample posts with the brief without touching the rest of it, and keeps the mechanism with the analysis", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleTaskRepository(database.db);
-    const analyses = new DrizzleAnalysisRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleTaskRepository(database.db, uid);
+    const analyses = new DrizzleAnalysisRepository(database.db, uid);
     const src = await posts.upsert(post({ externalId: "sm1" }), null);
     const task = await repo.insert({ date: "2026-11-24", platform: "x", format: "text_post", sourcePostId: src.id, brief, playbookId: null });
     expect((await repo.findById(task.id))?.brief.samples).toBeUndefined();
@@ -278,7 +280,7 @@ describe("task lifecycle and learning", () => {
   });
 
   it("adds up what collection cost within a time window", async () => {
-    const runs = new DrizzleCollectorRunRepository(database.db, { now: () => now });
+    const runs = new DrizzleCollectorRunRepository(database.db, { now: () => now }, uid);
     const run = (hoursAgo: number, costInr: number) => {
       const at = new Date(now.getTime() - hoursAgo * 3_600_000);
       return runs.record({ platform: "reddit", startedAt: at, finishedAt: at, status: "ok", itemCount: 1, invalidCount: 0, error: null, costInr });
@@ -292,8 +294,8 @@ describe("task lifecycle and learning", () => {
   });
 
   it("records a skip reason", async () => {
-    const posts = new DrizzlePostRepository(database.db);
-    const repo = new DrizzleTaskRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const repo = new DrizzleTaskRepository(database.db, uid);
     const src = await posts.upsert(post(), null);
     const task = await repo.insert({ date: "2026-11-23", platform: "reddit", format: "discussion", sourcePostId: src.id, brief, playbookId: null });
     await repo.markSkipped(task.id, "travelling");
@@ -303,7 +305,7 @@ describe("task lifecycle and learning", () => {
 
 describe("read models for the UI", () => {
   it("returns the latest run per platform, the stored analysis and recent outcomes", async () => {
-    const runs = new DrizzleCollectorRunRepository(database.db, { now: () => now });
+    const runs = new DrizzleCollectorRunRepository(database.db, { now: () => now }, uid);
     const base = { itemCount: 1, invalidCount: 0, error: null } as const;
     const at = (h: number) => new Date(now.getTime() - h * 3_600_000);
     await runs.record({ ...base, platform: "reddit", status: "failed", startedAt: at(5), finishedAt: at(5) });
@@ -312,10 +314,10 @@ describe("read models for the UI", () => {
     const latest = await runs.latest();
     expect(Object.fromEntries(latest.map((r) => [r.platform, r.status]))).toEqual({ reddit: "ok", x: "needs_login" });
 
-    const posts = new DrizzlePostRepository(database.db);
-    const analyses = new DrizzleAnalysisRepository(database.db);
-    const tasksRepo = new DrizzleTaskRepository(database.db);
-    const learning = new DrizzleLearningRepository(database.db);
+    const posts = new DrizzlePostRepository(database.db, uid);
+    const analyses = new DrizzleAnalysisRepository(database.db, uid);
+    const tasksRepo = new DrizzleTaskRepository(database.db, uid);
+    const learning = new DrizzleLearningRepository(database.db, uid);
     const src = await posts.upsert(post(), null);
     expect(await analyses.find(src.id)).toBeNull();
     await analyses.save({ postId: src.id, hookType: "contrarian", format: "text", topic: "shipping", scores: { nicheFit: 8 } });
@@ -331,7 +333,7 @@ describe("read models for the UI", () => {
 
 describe("DrizzlePlaybookRepository versions", () => {
   it("creates new active versions, deactivating the old, and can re-activate one", async () => {
-    const repo = new DrizzlePlaybookRepository(database.db);
+    const repo = new DrizzlePlaybookRepository(database.db, uid);
     const first = await repo.createActive("v1 rules", "a..b");
     const second = await repo.createActive("v2 rules", "b..c");
     expect((await repo.getActive())?.id).toBe(second.id);

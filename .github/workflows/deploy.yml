@@ -33,6 +33,13 @@ jobs:
       EMBEDDING_PROVIDER: ${{ vars.EMBEDDING_PROVIDER }}
       SCHEDULE_TZ: ${{ vars.SCHEDULE_TZ }}
       MINDCASE_DAILY_BUDGET_INR: ${{ vars.MINDCASE_DAILY_BUDGET_INR }}
+      GLOBAL_DAILY_BUDGET_INR: ${{ vars.GLOBAL_DAILY_BUDGET_INR }}
+      MAX_USERS: ${{ vars.MAX_USERS }}
+      OWNER_EMAIL: ${{ vars.OWNER_EMAIL }}
+      ADMIN_GROUP: ${{ vars.ADMIN_GROUP }}
+      AUTHENTIK_ISSUER: ${{ vars.AUTHENTIK_ISSUER }}
+      AUTHENTIK_CLIENT_ID: ${{ vars.AUTHENTIK_CLIENT_ID }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -49,7 +56,6 @@ jobs:
           DATABASE_URL: postgres://build:build@localhost:5432/build
           SCRAPLING_MCP_AUTH_TOKEN: build
           GOOGLE_GENERATIVE_AI_API_KEY: build
-          ADMIN_PASSWORD: build-password
           SESSION_SECRET: 0123456789abcdef0123456789abcdef
       - run: sh scripts/functions/build-web.sh
       - run: node scripts/functions/build-worker.mjs

@@ -23,6 +23,8 @@ export interface CollectPostsDeps {
   readonly limitPerPlatform?: number | Partial<Record<Platform, number>>;
   /** The most that may be spent on paid collection in any rolling 24 hours, in rupees. No limit when unset. */
   readonly dailyBudgetInr?: number;
+  /** The same limit across all users together, so open sign-up cannot run up the bill. No limit when unset. */
+  readonly globalDailyBudgetInr?: number;
 }
 
 const DEFAULT_LIMIT = 50;
@@ -57,16 +59,20 @@ export class CollectPosts {
 
   /** Keeps the collectors whose worst-case cost still fits in what is left of the budget, in order. */
   private async withinBudget(targets: readonly Collector[]): Promise<{ allowed: Collector[]; refused: Collector[]; spent: number }> {
-    const budget = this.deps.dailyBudgetInr;
-    if (budget === undefined) return { allowed: [...targets], refused: [], spent: 0 };
+    const { dailyBudgetInr, globalDailyBudgetInr } = this.deps;
+    if (dailyBudgetInr === undefined && globalDailyBudgetInr === undefined) return { allowed: [...targets], refused: [], spent: 0 };
 
-    const spent = await this.deps.runs.spentSince(new Date(this.deps.clock.now().getTime() - DAY_MS));
-    let committed = spent;
+    const since = new Date(this.deps.clock.now().getTime() - DAY_MS);
+    const spent = await this.deps.runs.spentSince(since);
+    const room = (limit: number | undefined, used: number): number => (limit === undefined ? Infinity : limit - used);
+    const globalSpent = globalDailyBudgetInr === undefined ? 0 : await this.deps.runs.spentSinceAllUsers(since);
+    let committed = 0;
     const allowed: Collector[] = [];
     const refused: Collector[] = [];
     for (const collector of targets) {
       const estimate = collector.estimateCostInr?.(this.limitFor(collector.platform)) ?? 0;
-      if (estimate > 0 && committed + estimate > budget + 1e-9) {
+      const fits = estimate <= Math.min(room(dailyBudgetInr, spent), room(globalDailyBudgetInr, globalSpent)) - committed + 1e-9;
+      if (estimate > 0 && !fits) {
         refused.push(collector);
       } else {
         allowed.push(collector);
@@ -78,7 +84,7 @@ export class CollectPosts {
 
   private async recordRefused(collector: Collector, spent: number): Promise<CollectorRun> {
     const now = this.deps.clock.now();
-    const budget = this.deps.dailyBudgetInr ?? 0;
+    const { dailyBudgetInr, globalDailyBudgetInr } = this.deps;
     const run: CollectorRun = {
       platform: collector.platform,
       startedAt: now,
@@ -86,11 +92,22 @@ export class CollectPosts {
       status: "budget_reached",
       itemCount: 0,
       invalidCount: 0,
-      error: `Skipped to stay within the daily budget of ₹${budget}. About ₹${spent.toFixed(2)} was spent in the last 24 hours.`,
+      error: await this.refusalReason(dailyBudgetInr, globalDailyBudgetInr, spent),
       costInr: 0,
     };
     await this.deps.runs.record(run);
     return run;
+  }
+
+  private async refusalReason(budget: number | undefined, globalBudget: number | undefined, spent: number): Promise<string> {
+    if (globalBudget !== undefined) {
+      const since = new Date(this.deps.clock.now().getTime() - DAY_MS);
+      const all = await this.deps.runs.spentSinceAllUsers(since);
+      if (budget === undefined || globalBudget - all <= budget - spent) {
+        return `Skipped to stay within the daily budget of ₹${globalBudget} for all users. About ₹${all.toFixed(2)} was spent in the last 24 hours.`;
+      }
+    }
+    return `Skipped to stay within the daily budget of ₹${budget ?? 0}. About ₹${spent.toFixed(2)} was spent in the last 24 hours.`;
   }
 
   private async runOne(

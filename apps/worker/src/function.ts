@@ -9,7 +9,7 @@ let tick: ReturnType<typeof createTick> | null = null;
 const getTick = (): ReturnType<typeof createTick> => {
   if (!tick) {
     const env = parseEnv(process.env);
-    tick = createTick(createServices(env), env.DATABASE_URL, { timezone: env.SCHEDULE_TZ, ...DEFAULT_TICK }, log);
+    tick = createTick(createServices(env), env.DATABASE_URL, DEFAULT_TICK, log);
   }
   return tick;
 };

@@ -15,7 +15,7 @@ cp .env.example .env          # fill in the values
 docker compose -f docker/compose.yml --env-file .env up -d --build
 ```
 
-Open `https://<SITE_ADDRESS>` and sign in with `ADMIN_PASSWORD`. For a local trial use `SITE_ADDRESS=localhost` and `COOKIE_SECURE=false`.
+Open `https://<SITE_ADDRESS>` and sign in with Authentik. Create an OpenID Connect provider (confidential client, redirect URI `<PUBLIC_URL>/auth/callback`) and an application for it, then set the `AUTHENTIK_*` and `PUBLIC_URL` values in `.env`. Anyone with an Authentik account can sign in, up to `MAX_USERS`, and each person has their own niche, tasks and spending. For a local trial use `SITE_ADDRESS=localhost`, `COOKIE_SECURE=false` and `PUBLIC_URL=http://localhost:3000` (add that address's `/auth/callback` to the provider).
 
 First run:
 

@@ -1,6 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { connect, type DbHandle } from "./client";
+import { connect, type Database, type DbHandle } from "./client";
 import { runMigrations } from "./migrate";
+import { users } from "./schema";
 
 export interface TestDatabase extends DbHandle {
   readonly container: StartedPostgreSqlContainer;
@@ -19,4 +20,11 @@ export const startTestDatabase = async (): Promise<TestDatabase> => {
       await container.stop();
     },
   };
+};
+
+/** Adds a user to a test database and returns their id. */
+export const createTestUser = async (db: Database, email = "me@example.com"): Promise<string> => {
+  const [row] = await db.insert(users).values({ email }).returning({ id: users.id });
+  if (!row) throw new Error("Could not create a test user");
+  return row.id;
 };

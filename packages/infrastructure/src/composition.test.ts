@@ -10,11 +10,15 @@ describe("createServices", () => {
       GOOGLE_GENERATIVE_AI_API_KEY: "k",
     });
     const services = createServices(env);
-    expect(services.collectPosts).toBeDefined();
-    expect(services.buildDailyTask).toBeDefined();
-    expect(services.expandNiche).toBeDefined();
-    expect(services.recordPostedLink).toBeDefined();
-    expect(services.updatePlaybook).toBeDefined();
+    expect(services.signIn).toBeDefined();
+    const mine = services.forUser({ id: "u1", timezone: "UTC" });
+    expect(mine.collectPosts).toBeDefined();
+    expect(mine.buildDailyTask).toBeDefined();
+    expect(mine.expandNiche).toBeDefined();
+    expect(mine.recordPostedLink).toBeDefined();
+    expect(mine.updatePlaybook).toBeDefined();
+    expect(services.forUser({ id: "u1", timezone: "UTC" })).toBe(mine);
+    expect(services.forUser({ id: "u2", timezone: "UTC" })).not.toBe(mine);
     await services.close();
   });
 });

@@ -27,7 +27,7 @@ import {
 } from "./db/repositories";
 import { ScraplingEnricher } from "./enrichment/enricher";
 import { FakeScraper } from "./scrapling/testing";
-import { startTestDatabase, type TestDatabase } from "./db/testing";
+import { createTestUser, startTestDatabase, type TestDatabase } from "./db/testing";
 
 let database: TestDatabase;
 beforeAll(async () => {
@@ -71,15 +71,16 @@ const scriptedLlm = (responses: ((prompt: string) => Json)[]) => ({
 describe("full pipeline against a real database", () => {
   it("collects, ranks, builds a task, records the posted link, tracks results and writes a playbook", async () => {
     const { db } = database;
+    const uid = await createTestUser(db);
     const clock = new MutableClock(new Date("2026-11-27T06:00:00Z"));
-    const posts = new DrizzlePostRepository(db);
+    const posts = new DrizzlePostRepository(db, uid);
     const snapshots = new DrizzleSnapshotRepository(db);
-    const analyses = new DrizzleAnalysisRepository(db);
-    const niche = new DrizzleNicheRepository(db);
-    const runs = new DrizzleCollectorRunRepository(db, clock);
-    const tasks = new DrizzleTaskRepository(db);
-    const playbooks = new DrizzlePlaybookRepository(db);
-    const learning = new DrizzleLearningRepository(db);
+    const analyses = new DrizzleAnalysisRepository(db, uid);
+    const niche = new DrizzleNicheRepository(db, uid);
+    const runs = new DrizzleCollectorRunRepository(db, clock, uid);
+    const tasks = new DrizzleTaskRepository(db, uid);
+    const playbooks = new DrizzlePlaybookRepository(db, uid);
+    const learning = new DrizzleLearningRepository(db, uid);
 
     await niche.save(
       { description: "AI for solo founders", keywords: ["ai agents"], hashtags: [], subreddits: ["SaaS"], seedAccounts: [], audience: "founders", voiceNotes: "plain" },

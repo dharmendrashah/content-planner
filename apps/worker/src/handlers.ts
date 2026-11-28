@@ -1,5 +1,6 @@
 import { NoApprovedNicheError } from "@planner/application";
-import type { JobHandlers, Services } from "@planner/infrastructure";
+import type { Platform } from "@planner/domain";
+import type { TrackPayload, UserServices } from "@planner/infrastructure";
 
 export type Log = (message: string, extra?: unknown) => void;
 
@@ -9,8 +10,14 @@ export const createLog =
     console.log(JSON.stringify({ time: new Date().toISOString(), message, ...(extra === undefined ? {} : { extra }) }));
   };
 
-/** What each scheduled job does. Shared by the long-running worker and the serverless tick. */
-export const createHandlers = (services: Services, log: Log): JobHandlers => ({
+export interface Handlers {
+  collect(platform: Platform): Promise<void>;
+  buildDailyTask(): Promise<void>;
+  trackMetrics(payload: TrackPayload): Promise<void>;
+}
+
+/** What each piece of one person's scheduled work does. */
+export const createHandlers = (services: UserServices, log: Log): Handlers => ({
   collect: async (platform) => {
     try {
       const runs = await services.collectPosts.execute(platform);
@@ -33,11 +40,7 @@ export const createHandlers = (services: Services, log: Log): JobHandlers => ({
     }
   },
   trackMetrics: async (payload) => {
-    const lift = await services.trackPostMetrics.execute(payload);
+    const lift = await services.trackPostMetrics.execute({ taskId: payload.taskId, postId: payload.postId, horizon: payload.horizon });
     log("metrics tracked", { ...payload, lift });
-  },
-  updatePlaybook: async () => {
-    const playbook = await services.updatePlaybook.execute();
-    log(playbook ? "playbook updated" : "playbook unchanged: not enough evidence yet");
   },
 });

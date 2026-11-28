@@ -11,11 +11,15 @@ import {
   TaskNotFoundError,
   BriefTooCloseError,
 } from "@planner/application";
-import { NicheProfileSchema, PLATFORMS, PlatformSchema, type Platform } from "@planner/domain";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, createSessionToken, passwordMatches } from "@/lib/auth";
-import { getWebEnv } from "@/lib/env";
+import { NicheProfileSchema, PLATFORMS, PlatformSchema, USER_STATUSES, type Platform } from "@planner/domain";
+import { z } from "zod";
+import { ID_TOKEN_COOKIE, SESSION_COOKIE } from "@/lib/auth";
+import { requireAdmin, requireSession } from "@/lib/current-user";
+import { getWebEnv, oidcConfig } from "@/lib/env";
 import { toDraft, toList, type NicheDraft } from "@/lib/niche-draft";
 import { getServices } from "@/lib/services";
+
+const UserStatusSchema = z.enum(USER_STATUSES);
 
 export interface ActionState {
   readonly error?: string;
@@ -52,32 +56,27 @@ const text = (data: FormData, key: string): string => {
   return typeof value === "string" ? value.trim() : "";
 };
 
-export async function loginAction(_prev: ActionState, data: FormData): Promise<ActionState> {
-  const env = getWebEnv();
-  const ok = await passwordMatches(text(data, "password"), env.ADMIN_PASSWORD, env.SESSION_SECRET);
-  if (!ok) {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    return { error: "That password is wrong." };
-  }
-  const store = await cookies();
-  store.set(SESSION_COOKIE, await createSessionToken(env.SESSION_SECRET, Date.now()), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env["NODE_ENV"] === "production" && process.env["COOKIE_SECURE"] !== "false",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  });
-  redirect("/");
-}
-
+/** Ends our session and Authentik's, so signing in again asks who you are. */
 export async function logoutAction(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/login");
+  const store = await cookies();
+  const idToken = store.get(ID_TOKEN_COOKIE)?.value;
+  store.delete(SESSION_COOKIE);
+  store.delete(ID_TOKEN_COOKIE);
+  const env = getWebEnv();
+  // Authentik serves this at a fixed place under the issuer, so there is no need to look it up and risk it being slow.
+  const url = new URL("end-session/", oidcConfig(env).issuer);
+  // It only sends the person back here when it is told which session this is.
+  if (idToken) {
+    url.searchParams.set("id_token_hint", idToken);
+    url.searchParams.set("post_logout_redirect_uri", new URL("/login", env.PUBLIC_URL).toString());
+  }
+  redirect(url.toString());
 }
 
 export async function buildTaskAction(): Promise<ActionState> {
+  const { services } = await requireSession();
   try {
-    const result = await getServices().buildDailyTask.execute();
+    const result = await services.buildDailyTask.execute();
     revalidatePath("/");
     const skipped = result.skipped.map((s) => `${PLATFORM_LABELS[s.platform]}: ${s.reason}`);
     return {
@@ -89,8 +88,9 @@ export async function buildTaskAction(): Promise<ActionState> {
 }
 
 export async function writeSamplesAction(_prev: ActionState, data: FormData): Promise<ActionState> {
+  const { services } = await requireSession();
   try {
-    const result = await getServices().generateSamples.execute({ taskId: text(data, "taskId") });
+    const result = await services.generateSamples.execute({ taskId: text(data, "taskId") });
     revalidatePath("/");
     if (result.samples.length === 0) return { error: "No draft passed the checks this time. Try again." };
     return { notice: result.passed ? `${result.samples.length} posts ready.` : `${result.samples.length} posts ready. The reviewer still had notes on this set, so read them before posting.` };
@@ -100,8 +100,9 @@ export async function writeSamplesAction(_prev: ActionState, data: FormData): Pr
 }
 
 export async function recordLinkAction(_prev: ActionState, data: FormData): Promise<ActionState> {
+  const { services } = await requireSession();
   try {
-    await getServices().recordPostedLink.execute({ taskId: text(data, "taskId"), url: text(data, "url") });
+    await services.recordPostedLink.execute({ taskId: text(data, "taskId"), url: text(data, "url") });
     revalidatePath("/");
     return { notice: "Tracking started. Results appear after 1 day and after 3 days." };
   } catch (error) {
@@ -110,8 +111,9 @@ export async function recordLinkAction(_prev: ActionState, data: FormData): Prom
 }
 
 export async function skipTaskAction(_prev: ActionState, data: FormData): Promise<ActionState> {
+  const { services } = await requireSession();
   try {
-    await getServices().skipTask.execute({ taskId: text(data, "taskId"), reason: text(data, "reason") });
+    await services.skipTask.execute({ taskId: text(data, "taskId"), reason: text(data, "reason") });
     revalidatePath("/");
     return { notice: "Skipped. Tomorrow gets a new task." };
   } catch (error) {
@@ -124,6 +126,7 @@ export interface NicheDraftState extends ActionState {
 }
 
 export async function expandNicheAction(_prev: NicheDraftState, data: FormData): Promise<NicheDraftState> {
+  const { services } = await requireSession();
   const description = text(data, "description");
   if (description.length < 10) return { error: "Describe your niche in at least a sentence." };
 
@@ -141,7 +144,7 @@ export async function expandNicheAction(_prev: NicheDraftState, data: FormData):
   }
 
   try {
-    const profile = await getServices().expandNiche.execute({
+    const profile = await services.expandNiche.execute({
       description,
       seedAccounts: seeds.filter((s): s is { platform: Platform; handle: string } => s !== null),
     });
@@ -152,6 +155,7 @@ export async function expandNicheAction(_prev: NicheDraftState, data: FormData):
 }
 
 export async function approveNicheAction(_prev: ActionState, data: FormData): Promise<ActionState> {
+  const { services } = await requireSession();
   const seedAccounts = text(data, "seedAccounts")
     .split(/\r?\n/)
     .filter((l) => l.includes(":"))
@@ -170,7 +174,7 @@ export async function approveNicheAction(_prev: ActionState, data: FormData): Pr
   });
   if (!parsed.success) return { error: "Add at least one keyword and check the seed accounts." };
   try {
-    await getServices().repositories.niche.save(parsed.data, true);
+    await services.repositories.niche.save(parsed.data, true);
     revalidatePath("/niche");
     return { notice: "Niche approved. Collection starts with the next scheduled run." };
   } catch (error) {
@@ -179,17 +183,31 @@ export async function approveNicheAction(_prev: ActionState, data: FormData): Pr
 }
 
 export async function collectNowAction(data: FormData): Promise<void> {
+  const { services } = await requireSession();
   const platform = PlatformSchema.parse(text(data, "platform"));
-  await getServices().collectPosts.execute(platform);
+  await services.collectPosts.execute(platform);
   revalidatePath("/health");
 }
 
 export async function updatePlaybookAction(): Promise<void> {
-  await getServices().updatePlaybook.execute();
+  const { services } = await requireSession();
+  await services.updatePlaybook.execute();
   revalidatePath("/playbook");
 }
 
 export async function activatePlaybookAction(data: FormData): Promise<void> {
-  await getServices().repositories.playbooks.activate(text(data, "id"));
+  const { services } = await requireSession();
+  await services.repositories.playbooks.activate(text(data, "id"));
   revalidatePath("/playbook");
+}
+
+export async function setUserStatusAction(data: FormData): Promise<void> {
+  await requireAdmin();
+  const target = text(data, "id");
+  const status = UserStatusSchema.parse(text(data, "status"));
+  const users = getServices().users;
+  const user = await users.findById(target);
+  if (!user || user.role === "admin") return;
+  await users.update(target, { status });
+  revalidatePath("/admin");
 }

@@ -11,6 +11,14 @@ const EnvSchema = z
     MINDCASE_API_KEY: z.string().min(1).optional(),
     /** The most paid collection may cost in any 24 hours, in rupees. */
     MINDCASE_DAILY_BUDGET_INR: z.coerce.number().positive().default(10),
+    /** The most paid collection may cost in any 24 hours across all users together, in rupees. */
+    GLOBAL_DAILY_BUDGET_INR: z.coerce.number().positive().default(150),
+    /** How many people may be active at once. Later sign-ups wait for a place. */
+    MAX_USERS: z.coerce.number().int().positive().default(10),
+    /** The person who owns the data from before accounts existed. Claimed on their first sign-in. */
+    OWNER_EMAIL: z.string().min(1).optional(),
+    /** Members of this Authentik group are admins. */
+    ADMIN_GROUP: z.string().min(1).default("daybook-admins"),
     EMBEDDING_PROVIDER: z.enum(["local", "openai", "gemini"]).default("local"),
     OPENAI_API_KEY: z.string().min(1).optional(),
     REDDIT_CLIENT_ID: z.string().min(1).optional(),

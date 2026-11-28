@@ -1,4 +1,4 @@
-import { and, asc, cosineDistance, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { type SQL, and, asc, cosineDistance, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { type Metrics, MediaTypeSchema, type Platform, PlatformSchema, PostSourceSchema, type Post } from "@planner/domain";
 import type {
   AnalysisRepository,
@@ -9,7 +9,7 @@ import type {
   StoredPost,
 } from "@planner/application";
 import type { Database } from "../client";
-import { postAnalyses, postMetricSnapshots, posts } from "../schema";
+import { postAnalyses, postMetricSnapshots, posts, userPosts } from "../schema";
 
 type PostRow = typeof posts.$inferSelect;
 type SnapshotRow = typeof postMetricSnapshots.$inferSelect;
@@ -23,9 +23,9 @@ export const metricsFromRow = (row: SnapshotRow): Metrics => ({
   ...(row.reach === null ? {} : { reach: row.reach }),
 });
 
-const toStored = (row: PostRow, metrics: Metrics): StoredPost => ({
+const toStored = (row: PostRow, kind: string, metrics: Metrics): StoredPost => ({
   id: row.id,
-  source: PostSourceSchema.parse(row.source),
+  source: PostSourceSchema.parse(kind),
   platform: PlatformSchema.parse(row.platform),
   externalId: row.externalId,
   url: row.url,
@@ -39,8 +39,25 @@ const toStored = (row: PostRow, metrics: Metrics): StoredPost => ({
   embeddingModel: row.embeddingModel,
 });
 
+type Visible = { post: PostRow; kind: string };
+
+/**
+ * The posts one person can see. The posts table is one shared corpus, and `user_posts` says which of them are in this
+ * person's pool and whether they found them (collected) or posted them (own). Every read joins through it.
+ */
 export class DrizzlePostRepository implements PostRepository {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly userId: string,
+  ) {}
+
+  private visible(...conditions: (SQL | undefined)[]) {
+    return this.db
+      .select({ post: posts, kind: userPosts.kind })
+      .from(posts)
+      .innerJoin(userPosts, and(eq(userPosts.postId, posts.id), eq(userPosts.userId, this.userId)))
+      .where(and(...conditions));
+  }
 
   async upsert(post: Post, embedding: Embedding | null): Promise<StoredPost> {
     const values = {
@@ -71,53 +88,48 @@ export class DrizzlePostRepository implements PostRepository {
       })
       .returning();
     if (!row) throw new Error("Upsert returned no row");
-    return toStored(row, post.metrics);
+
+    // A post this person published always counts as theirs, even if their niche collection found it first.
+    const [link] = await this.db
+      .insert(userPosts)
+      .values({ userId: this.userId, postId: row.id, kind: post.source })
+      .onConflictDoUpdate({
+        target: [userPosts.userId, userPosts.postId],
+        set: { kind: sql`case when excluded.kind = 'own' then 'own' else ${userPosts.kind} end` },
+      })
+      .returning({ kind: userPosts.kind });
+    return toStored(row, link?.kind ?? post.source, post.metrics);
   }
 
   async findById(id: string): Promise<StoredPost | null> {
-    const [row] = await this.db.select().from(posts).where(eq(posts.id, id)).limit(1);
-    if (!row) return null;
-    const latest = await this.latestMetrics([row.id]);
-    return toStored(row, latest.get(row.id) ?? {});
+    const [found] = await this.visible(eq(posts.id, id)).limit(1);
+    if (!found) return null;
+    const latest = await this.latestMetrics([found.post.id]);
+    return toStored(found.post, found.kind, latest.get(found.post.id) ?? {});
   }
 
   async listCollectedSince(since: Date): Promise<StoredPost[]> {
-    const rows = await this.db
-      .select()
-      .from(posts)
-      .where(and(eq(posts.source, "collected"), gte(posts.postedAt, since)));
-    return this.withMetrics(rows);
+    return this.withMetrics(await this.visible(eq(userPosts.kind, "collected"), gte(posts.postedAt, since)));
   }
 
   async listRecentOwn(limit: number): Promise<StoredPost[]> {
-    const rows = await this.db
-      .select()
-      .from(posts)
-      .where(eq(posts.source, "own"))
-      .orderBy(desc(posts.postedAt))
-      .limit(limit);
-    return this.withMetrics(rows);
+    return this.withMetrics(await this.visible(eq(userPosts.kind, "own")).orderBy(desc(posts.postedAt)).limit(limit));
   }
 
   async findSimilar(vector: readonly number[], model: string, limit: number, platform?: Platform): Promise<StoredPost[]> {
-    const rows = await this.db
-      .select()
-      .from(posts)
-      .where(
-        and(
-          isNotNull(posts.embedding),
-          eq(posts.embeddingModel, model),
-          ...(platform === undefined ? [] : [eq(posts.platform, platform)]),
-        ),
-      )
+    const found = await this.visible(
+      isNotNull(posts.embedding),
+      eq(posts.embeddingModel, model),
+      ...(platform === undefined ? [] : [eq(posts.platform, platform)]),
+    )
       .orderBy(asc(cosineDistance(posts.embedding, [...vector])))
       .limit(limit);
-    return this.withMetrics(rows);
+    return this.withMetrics(found);
   }
 
-  private async withMetrics(rows: PostRow[]): Promise<StoredPost[]> {
-    const latest = await this.latestMetrics(rows.map((r) => r.id));
-    return rows.map((row) => toStored(row, latest.get(row.id) ?? {}));
+  private async withMetrics(found: Visible[]): Promise<StoredPost[]> {
+    const latest = await this.latestMetrics(found.map((f) => f.post.id));
+    return found.map((f) => toStored(f.post, f.kind, latest.get(f.post.id) ?? {}));
   }
 
   private async latestMetrics(ids: string[]): Promise<Map<string, Metrics>> {
@@ -149,10 +161,17 @@ export class DrizzleSnapshotRepository implements SnapshotRepository {
 }
 
 export class DrizzleAnalysisRepository implements AnalysisRepository {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly userId: string,
+  ) {}
 
   async find(postId: string): Promise<PostAnalysis | null> {
-    const [row] = await this.db.select().from(postAnalyses).where(eq(postAnalyses.postId, postId)).limit(1);
+    const [row] = await this.db
+      .select()
+      .from(postAnalyses)
+      .where(and(eq(postAnalyses.userId, this.userId), eq(postAnalyses.postId, postId)))
+      .limit(1);
     if (!row) return null;
     const scores = Object.fromEntries(
       Object.entries(row.scores as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number"),
@@ -162,6 +181,7 @@ export class DrizzleAnalysisRepository implements AnalysisRepository {
 
   async save(analysis: PostAnalysis): Promise<void> {
     const values = {
+      userId: this.userId,
       postId: analysis.postId,
       hookType: analysis.hookType,
       format: analysis.format,
@@ -173,7 +193,7 @@ export class DrizzleAnalysisRepository implements AnalysisRepository {
       .insert(postAnalyses)
       .values(values)
       .onConflictDoUpdate({
-        target: postAnalyses.postId,
+        target: [postAnalyses.userId, postAnalyses.postId],
         set: { hookType: values.hookType, format: values.format, topic: values.topic, mechanism: values.mechanism, scores: values.scores },
       });
   }

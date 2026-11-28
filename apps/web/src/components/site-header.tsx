@@ -11,6 +11,7 @@ const TITLES: readonly (readonly [string, string])[] = [
   ["/performance", "Performance"],
   ["/playbook", "Playbook"],
   ["/health", "Health"],
+  ["/admin", "Users"],
 ];
 
 export function SiteHeader() {

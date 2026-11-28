@@ -1,7 +1,8 @@
 "use client";
 
 import { RouterProvider, createBrowserRouter } from "react-router";
-import { healthLoader, nicheLoader, performanceLoader, playbookLoader, todayLoader } from "@/spa/loaders";
+import { adminLoader, healthLoader, meLoader, nicheLoader, performanceLoader, playbookLoader, todayLoader } from "@/spa/loaders";
+import { AdminPage } from "@/spa/pages/admin";
 import { AskPage } from "@/spa/pages/ask";
 import { HealthPage } from "@/spa/pages/health";
 import { NichePage } from "@/spa/pages/niche";
@@ -14,6 +15,7 @@ const router = createBrowserRouter([
   {
     path: "/",
     Component: Shell,
+    loader: meLoader,
     HydrateFallback: ShellSkeleton,
     ErrorBoundary: RouteError,
     children: [
@@ -23,6 +25,7 @@ const router = createBrowserRouter([
       { path: "performance", loader: performanceLoader, Component: PerformancePage },
       { path: "playbook", loader: playbookLoader, Component: PlaybookPage },
       { path: "health", loader: healthLoader, Component: HealthPage },
+      { path: "admin", loader: adminLoader, Component: AdminPage },
       { path: "*", Component: NotFound },
     ],
   },

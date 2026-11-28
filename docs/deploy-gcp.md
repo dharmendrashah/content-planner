@@ -4,7 +4,7 @@ Project `automate-linkedin-511215`, region `asia-south1` (Mumbai).
 
 | Part | Runs on |
 | --- | --- |
-| Web app (Next.js) | Cloud Function `daybook-web`, public. The app's own password protects it. |
+| Web app (Next.js) | Cloud Function `daybook-web`, public. People sign in with Authentik (see below). |
 | Worker | Cloud Function `daybook-tick`, private. Cloud Scheduler calls it every five minutes. |
 | Database | The existing Cloud SQL server, database `planner`. No new instance. |
 | Settings | Secret Manager, plus plain variables on the functions. |
@@ -56,4 +56,14 @@ npx wrangler deploy     # creates the Worker, the DNS record and the certificate
 ```
 
 If the function is ever redeployed under a different `run.app` address, update `ORIGIN_HOST` in `wrangler.toml`.
-The `run.app` address keeps working too. The app's own password protects both.
+The `run.app` address keeps working too. Sign-in always returns to `PUBLIC_URL`, so people who open the `run.app` address end up on the custom domain.
+
+## Sign-in and users
+
+Daybook signs people in with the Authentik at `auth.staging.elitale.com`. The provider and application are described in `infra/authentik/daybook.yaml`: a confidential OpenID Connect client `daybook`, whose redirect URIs are exact matches of `https://daybook.elitale.com/auth/callback`, the `run.app` address and `http://localhost:3000`.
+
+- The client secret is the Secret Manager secret `AUTHENTIK_CLIENT_SECRET`. The other settings are GitHub variables: `AUTHENTIK_ISSUER`, `AUTHENTIK_CLIENT_ID`, `PUBLIC_URL`, `OWNER_EMAIL`, and optionally `MAX_USERS` (default 10), `GLOBAL_DAILY_BUDGET_INR` (default 150) and `ADMIN_GROUP` (default `daybook-admins`). Add `AUTHENTIK_CLIENT_SECRET` to the `SECRETS_PRESENT` variable.
+- Anyone with an Authentik account can sign in and gets their own niche, tasks, playbook and spending. Past `MAX_USERS` active people, new accounts wait. Admins (members of `daybook-admins`) can let people in or suspend them on the Users page.
+- Data from before accounts existed belongs to `OWNER_EMAIL`. The migration gives it to a placeholder account, `migrate` points that account at `OWNER_EMAIL`, and the owner claims it by signing in as an admin. Nobody can claim it with only the email.
+- Every person's collection is capped at `MINDCASE_DAILY_BUDGET_INR` a day, and all people together at `GLOBAL_DAILY_BUDGET_INR`.
+- Signing out ends the Daybook session and uses the provider's invalidation flow. With the default flow, Authentik's own session stays, so signing in again does not ask for a password.
