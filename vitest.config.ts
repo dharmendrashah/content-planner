@@ -16,6 +16,7 @@ export default defineConfig({
       },
       { test: { name: "web", root: "apps/web", include: ["src/**/*.test.ts"] } },
       { test: { name: "worker", root: "apps/worker", include: ["src/**/*.test.ts"] } },
+      { test: { name: "cloudflare", root: "infra/cloudflare", include: ["*.test.mjs"] } },
     ],
   },
 });

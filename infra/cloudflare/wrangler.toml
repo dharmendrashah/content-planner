@@ -1,0 +1,10 @@
+name = "daybook-proxy"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+# Creates the DNS record and the certificate for the name automatically (the zone is on this Cloudflare account).
+routes = [{ pattern = "daybook.elitale.com", custom_domain = true }]
+
+[vars]
+ORIGIN_HOST = "daybook-web-37sgghbe4a-el.a.run.app"

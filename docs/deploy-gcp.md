@@ -41,3 +41,19 @@ Tag a commit `vX.Y.Z` and push the tag. `release` publishes a GitHub release wit
 ## Not available in the cloud
 
 The Scrapling container is not deployed. Collection uses Mindcase. The only loss is Reddit comment enrichment for a source post, which the task builder already tolerates.
+
+## Custom domain: daybook.elitale.com
+
+Cloud Run does not allow custom domain mappings in `asia-south1`, and `elitale.com`'s DNS is on Cloudflare, so a small
+Cloudflare Worker (`infra/cloudflare`) sits in front of the function. It forwards each request to the function's
+`run.app` address, tells the app which public host was used (so server actions pass their origin check), and rewrites
+redirects back to the public name. It is free at this traffic.
+
+```sh
+cd infra/cloudflare
+npx wrangler login      # approve in the browser
+npx wrangler deploy     # creates the Worker, the DNS record and the certificate for daybook.elitale.com
+```
+
+If the function is ever redeployed under a different `run.app` address, update `ORIGIN_HOST` in `wrangler.toml`.
+The `run.app` address keeps working too. The app's own password protects both.
