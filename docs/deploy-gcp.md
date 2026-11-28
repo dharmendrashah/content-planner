@@ -25,6 +25,8 @@ sh infra/gcp/bootstrap.sh    # APIs, service accounts, secrets, Workload Identit
 
 The script reads `.env` and the database server from the staging `secrets.env`. It writes secrets straight to Secret Manager and never prints them. Cloud-only differences from `.env`: `COOKIE_SECURE=true`, and `DATABASE_URL` points at Cloud SQL, database `planner`.
 
+The org restricts IAM members to its own domain, which blocks a public URL. Bootstrap sets a **project-only** exception for `iam.allowedPolicyMemberDomains` so `daybook-web` can allow `allUsers`. The worker stays private. Run with `ALLOW_PUBLIC_WEB=0` to skip it.
+
 ## Deploy
 
 Push to `main`. CI runs, then `deploy` migrates the database, deploys both functions, points Cloud Scheduler at the worker and checks the login page.

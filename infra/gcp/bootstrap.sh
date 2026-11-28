@@ -132,6 +132,20 @@ gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role roles/iam
   --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$WIF_POOL/attribute.repository/$GITHUB_REPO"
 WIF_PROVIDER_NAME="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$WIF_POOL/providers/$WIF_PROVIDER"
 
+say "Allowing a public URL for the web app"
+# The org restricts IAM members to its own domain, which blocks allUsers. This is a project-only exception;
+# the web app is protected by its own password. Skip it with ALLOW_PUBLIC_WEB=0 if the org should keep the restriction.
+if [ "${ALLOW_PUBLIC_WEB:-1}" = 1 ]; then
+  cat > /tmp/daybook-policy.$$ <<POLICY
+name: projects/$PROJECT/policies/iam.allowedPolicyMemberDomains
+spec:
+  rules:
+  - allowAll: true
+POLICY
+  gcloud org-policies set-policy /tmp/daybook-policy.$$ >/dev/null && echo "iam.allowedPolicyMemberDomains is relaxed for $PROJECT only"
+  rm -f /tmp/daybook-policy.$$
+fi
+
 say "GitHub repository variables"
 if command -v gh >/dev/null 2>&1; then
   gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$GITHUB_REPO" --body "$WIF_PROVIDER_NAME"
