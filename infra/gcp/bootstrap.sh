@@ -55,9 +55,17 @@ from urllib.parse import urlparse
 for l in open('$DB_SECRETS_FILE'):
     if l.startswith('DATABASE_URL='): print(urlparse(l.split('=',1)[1].strip().strip('\"\'')).hostname)
 ")"
-CLOUDSQL_CONNECTION="${CLOUDSQL_CONNECTION:-$(gcloud sql instances list --filter="ipAddresses.ipAddress=$DB_HOST" --format='value(connectionName)' | head -n 1)}"
-[ -n "$CLOUDSQL_CONNECTION" ] || { echo "No Cloud SQL instance has the address $DB_HOST in $PROJECT. Set CLOUDSQL_CONNECTION=project:region:instance and run again." >&2; exit 1; }
-echo "Using Cloud SQL instance $CLOUDSQL_CONNECTION, database $DB_NAME (the existing server, no new instance)."
+# If the server is a Cloud SQL instance in this project, use its socket. Otherwise connect to it directly over SSL.
+CLOUDSQL_CONNECTION="${CLOUDSQL_CONNECTION:-$(gcloud sql instances list --format=json | python3 -c "
+import json, sys
+for i in json.load(sys.stdin):
+    if '$DB_HOST' in [a['ipAddress'] for a in i.get('ipAddresses', [])]: print(i['connectionName'])
+" | head -n 1)}"
+if [ -n "$CLOUDSQL_CONNECTION" ]; then
+  echo "Using Cloud SQL instance $CLOUDSQL_CONNECTION through its socket, database $DB_NAME."
+else
+  echo "$DB_HOST is not a Cloud SQL instance in $PROJECT. Connecting to it directly over SSL, database $DB_NAME."
+fi
 
 put_secret() {
   # $1 name; value on stdin
@@ -74,8 +82,13 @@ for line in open(src):
     if line.startswith('DATABASE_URL='):
         u = urlparse(line.split('=', 1)[1].strip().strip('"\''))
         cred = f"{u.username}:{u.password}"
-        print(f"postgresql://{cred}@/{db}?host=/cloudsql/{conn}")
-        print(f"postgresql://{cred}@127.0.0.1:5432/{db}")
+        direct = f"postgresql://{cred}@{u.hostname}:{u.port or 5432}/{db}?sslmode=no-verify"
+        if conn:
+            print(f"postgresql://{cred}@/{db}?host=/cloudsql/{conn}")
+            print(f"postgresql://{cred}@127.0.0.1:5432/{db}")
+        else:
+            print(direct)
+            print(direct)
 PY
 sed -n 1p /tmp/daybook-db-urls.$$ | tr -d '\n' | put_secret DATABASE_URL
 sed -n 2p /tmp/daybook-db-urls.$$ | tr -d '\n' | put_secret DATABASE_URL_PROXY
@@ -121,7 +134,11 @@ if command -v gh >/dev/null 2>&1; then
   gh variable set GCP_SERVICE_ACCOUNT --repo "$GITHUB_REPO" --body "$DEPLOY_SA"
   gh variable set GCP_PROJECT --repo "$GITHUB_REPO" --body "$PROJECT"
   gh variable set GCP_REGION --repo "$GITHUB_REPO" --body "$REGION"
-  gh variable set CLOUDSQL_CONNECTION --repo "$GITHUB_REPO" --body "$CLOUDSQL_CONNECTION"
+  if [ -n "$CLOUDSQL_CONNECTION" ]; then
+    gh variable set CLOUDSQL_CONNECTION --repo "$GITHUB_REPO" --body "$CLOUDSQL_CONNECTION"
+  else
+    gh variable delete CLOUDSQL_CONNECTION --repo "$GITHUB_REPO" >/dev/null 2>&1 || true
+  fi
   gh variable set SECRETS_PRESENT --repo "$GITHUB_REPO" --body "$PRESENT_SECRETS"
   for key in $PLAIN_ENV_KEYS; do
     val="$(value_of "$key")"

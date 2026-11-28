@@ -15,7 +15,7 @@ value_of() {
 
 [ -f "$root/dist/web-fn/index.js" ] || { echo "dist/web-fn is missing: build the web function first" >&2; exit 1; }
 [ -f "$root/dist/worker-fn/index.js" ] || { echo "dist/worker-fn is missing: build the worker function first" >&2; exit 1; }
-: "${CLOUDSQL_CONNECTION:?set CLOUDSQL_CONNECTION (project:region:instance)}"
+CLOUDSQL_CONNECTION="${CLOUDSQL_CONNECTION:-}"
 
 PRESENT="${SECRETS_PRESENT:-}"
 [ -n "$PRESENT" ] || PRESENT="DATABASE_URL $SECRET_KEYS"
@@ -31,7 +31,8 @@ for key in $PLAIN_ENV_KEYS; do
 done
 
 common="--gen2 --region=$REGION --project=$PROJECT --runtime=nodejs22 --service-account=$RUNTIME_SA \
-  --set-secrets=$secrets_arg --set-cloudsql-instances=$CLOUDSQL_CONNECTION --cpu=1 --quiet"
+  --set-secrets=$secrets_arg --cpu=1 --quiet"
+[ -z "$CLOUDSQL_CONNECTION" ] || common="$common --set-cloudsql-instances=$CLOUDSQL_CONNECTION"
 
 say "Deploying the scheduled worker ($TICK_FUNCTION)"
 # shellcheck disable=SC2086

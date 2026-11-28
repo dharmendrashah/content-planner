@@ -61,10 +61,12 @@ jobs:
 
       - name: Apply database migrations
         run: |
-          curl -sSfo cloud-sql-proxy https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64
-          chmod +x cloud-sql-proxy
-          ./cloud-sql-proxy --address 127.0.0.1 --port 5432 "$CLOUDSQL_CONNECTION" &
-          sleep 6
+          if [ -n "$CLOUDSQL_CONNECTION" ]; then
+            curl -sSfo cloud-sql-proxy https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64
+            chmod +x cloud-sql-proxy
+            ./cloud-sql-proxy --address 127.0.0.1 --port 5432 "$CLOUDSQL_CONNECTION" &
+            sleep 6
+          fi
           url="$(gcloud secrets versions access latest --secret=DATABASE_URL_PROXY --project="$PROJECT")"
           echo "::add-mask::$url"
           DATABASE_URL="$url" pnpm --filter @planner/infrastructure migrate
