@@ -1,12 +1,25 @@
+import { NotebookPen } from "lucide-react";
 import { LoginForm } from "@/components/login-form";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <p className="eyebrow mb-4">Daybook</p>
-      <h1 className="display mb-2 text-5xl leading-none">One post to make today.</h1>
-      <p className="text-muted-foreground mb-10 text-sm">Sign in to see it.</p>
-      <LoginForm />
+    <main className="bg-muted/40 flex min-h-svh flex-col items-center justify-center gap-6 p-6">
+      <div className="flex items-center gap-2 text-lg font-semibold">
+        <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-lg">
+          <NotebookPen className="size-4" />
+        </span>
+        Daybook
+      </div>
+      <Card className="w-full max-w-sm">
+        <CardHeader className="text-center">
+          <CardTitle className="text-xl">Welcome back</CardTitle>
+          <CardDescription>One post to make today on every platform. Sign in to see it.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LoginForm />
+        </CardContent>
+      </Card>
     </main>
   );
 }

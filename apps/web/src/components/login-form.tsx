@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { type ActionState, loginAction } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -15,9 +16,9 @@ export function LoginForm() {
         <Input id="password" name="password" type="password" autoComplete="current-password" required autoFocus />
       </div>
       {state.error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {state.error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
       ) : null}
       <SubmitButton className="w-full" pendingLabel="Checking…">
         Open Daybook

@@ -1,40 +1,21 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { logoutAction } from "@/app/actions";
-import { Button } from "@/components/ui/button";
+import type { CSSProperties, ReactNode } from "react";
+import { cookies } from "next/headers";
+import { AppSidebar } from "@/components/app-sidebar";
+import { SiteHeader } from "@/components/site-header";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
-const NAV = [
-  { href: "/", label: "Today" },
-  { href: "/niche", label: "Niche" },
-  { href: "/performance", label: "Performance" },
-  { href: "/playbook", label: "Playbook" },
-  { href: "/ask", label: "Ask" },
-  { href: "/health", label: "Health" },
-] as const;
-
-export default function AppLayout({ children }: { children: ReactNode }) {
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const open = (await cookies()).get("sidebar_state")?.value !== "false";
   return (
-    <div className="mx-auto max-w-6xl px-6 pb-24">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 py-7">
-        <Link href="/" className="display text-3xl leading-none">
-          Daybook
-        </Link>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          {NAV.map((item, i) => (
-            <Link key={item.href} href={item.href} className="group hover:text-signal transition-colors">
-              <span className="text-muted-foreground group-hover:text-signal mr-1.5 font-mono text-[0.65rem]">0{i + 1}</span>
-              {item.label}
-            </Link>
-          ))}
-          <form action={logoutAction}>
-            <Button type="submit" variant="ghost" size="xs">
-              Sign out
-            </Button>
-          </form>
-        </nav>
-      </header>
-      <div className="rule" />
-      <main className="pt-10">{children}</main>
-    </div>
+    <SidebarProvider
+      defaultOpen={open}
+      style={{ "--sidebar-width": "calc(var(--spacing) * 64)", "--header-height": "calc(var(--spacing) * 12)" } as CSSProperties}
+    >
+      <AppSidebar variant="inset" />
+      <SidebarInset>
+        <SiteHeader />
+        <div className="@container/main flex flex-1 flex-col gap-6 p-4 lg:p-6">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

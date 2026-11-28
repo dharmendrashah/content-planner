@@ -1,6 +1,10 @@
 import { collectNowAction } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { Info } from "lucide-react";
+import { StatCard, StatGrid } from "@/components/stat-card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PLATFORMS, type Platform } from "@planner/domain";
 import { PLATFORM_LABEL, timeAgo } from "@/lib/format";
@@ -21,68 +25,85 @@ export default async function HealthPage() {
   const byPlatform = new Map<Platform, (typeof runs)[number]>(runs.map((r) => [r.platform, r]));
   const now = new Date();
 
-  return (
-    <div className="space-y-14">
-      <section className="reveal">
-        <p className="eyebrow mb-3">Health</p>
-        <h1 className="display mb-8 text-6xl leading-[0.95]">Which platforms are feeding you.</h1>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Platform</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last run</TableHead>
-              <TableHead className="text-right">Posts</TableHead>
-              <TableHead className="text-right">Rejected</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {PLATFORMS.map((platform) => {
-              const run = byPlatform.get(platform);
-              const status = run ? STATUS[run.status] : undefined;
-              return (
-                <TableRow key={platform}>
-                  <TableCell className="font-medium">{PLATFORM_LABEL[platform]}</TableCell>
-                  <TableCell>
-                    {status ? (
-                      <div>
-                        <Badge variant={status.tone}>{status.label}</Badge>
-                        <p className="text-muted-foreground mt-1 max-w-sm text-xs">{run?.error ?? status.help}</p>
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground text-sm">Never run</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{run ? timeAgo(run.finishedAt, now) : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{run?.itemCount ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{run?.invalidCount ?? "—"}</TableCell>
-                  <TableCell className="text-right">
-                    <form action={collectNowAction}>
-                      <input type="hidden" name="platform" value={platform} />
-                      <SubmitButton variant="outline" size="xs" pendingLabel="Collecting…">
-                        Run now
-                      </SubmitButton>
-                    </form>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </section>
+  const healthy = PLATFORMS.filter((p) => byPlatform.get(p)?.status === "ok").length;
+  const posts = runs.reduce((sum, r) => sum + r.itemCount, 0);
+  const rejected = runs.reduce((sum, r) => sum + r.invalidCount, 0);
+  const newest = runs.reduce<Date | null>((latest, r) => (latest && latest > r.finishedAt ? latest : r.finishedAt), null);
 
-      <section className="reveal max-w-2xl space-y-3" style={{ "--i": 2 } as React.CSSProperties}>
-        <h2 className="eyebrow">Logging in to X, Instagram, LinkedIn and TikTok</h2>
-        <p className="text-sm leading-relaxed">
-          Use a separate account for collection so a ban never touches your real ones. Log in once in a browser, export the session as a Playwright
-          storage-state file, then copy it into the Scrapling container:
-        </p>
-        <pre className="bg-card overflow-x-auto rounded-md border p-4 font-mono text-xs">
-          {"docker compose cp x.json scrapling-mcp:/app/state/x.json"}
-        </pre>
-        <p className="text-muted-foreground text-sm">Name the file after the platform: x.json, instagram.json, linkedin.json or tiktok.json. Reddit needs no login.</p>
-      </section>
-    </div>
+  return (
+    <>
+      <StatGrid>
+        <StatCard label="Healthy platforms" value={`${healthy} of ${PLATFORMS.length}`} />
+        <StatCard label="Posts in the latest runs" value={posts} />
+        <StatCard label="Rejected as invalid" value={rejected} />
+        <StatCard label="Last run" value={newest ? timeAgo(newest, now) : "Never"} />
+      </StatGrid>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Which platforms are feeding you</CardTitle>
+          <CardDescription>The latest collection run for each platform. Run one by hand if it looks stale.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Platform</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Last run</TableHead>
+                <TableHead className="text-right">Posts</TableHead>
+                <TableHead className="text-right">Rejected</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {PLATFORMS.map((platform) => {
+                const run = byPlatform.get(platform);
+                const status = run ? STATUS[run.status] : undefined;
+                return (
+                  <TableRow key={platform}>
+                    <TableCell className="font-medium">{PLATFORM_LABEL[platform]}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {status ? (
+                        <div>
+                          <Badge variant={status.tone}>{status.label}</Badge>
+                          <p className="text-muted-foreground mt-1 max-w-sm text-xs">{run?.error ?? status.help}</p>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">Never run</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-sm">{run ? timeAgo(run.finishedAt, now) : "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{run?.itemCount ?? "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{run?.invalidCount ?? "—"}</TableCell>
+                    <TableCell className="text-right">
+                      <form action={collectNowAction}>
+                        <input type="hidden" name="platform" value={platform} />
+                        <SubmitButton variant="outline" size="sm" pendingLabel="Collecting…">
+                          Run now
+                        </SubmitButton>
+                      </form>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Alert>
+        <Info />
+        <AlertTitle>Logging in to X, Instagram, LinkedIn and TikTok</AlertTitle>
+        <AlertDescription className="space-y-3">
+          <p>
+            Only needed when collecting with Scrapling instead of Mindcase. Use a separate account so a ban never touches your real ones. Log in once in a
+            browser, export the session as a Playwright storage-state file, then copy it into the Scrapling container:
+          </p>
+          <pre className="bg-muted overflow-x-auto rounded-md border p-3 font-mono text-xs">{"docker compose cp x.json scrapling-mcp:/app/state/x.json"}</pre>
+          <p>Name the file after the platform: x.json, instagram.json, linkedin.json or tiktok.json. Reddit needs no login.</p>
+        </AlertDescription>
+      </Alert>
+    </>
   );
 }

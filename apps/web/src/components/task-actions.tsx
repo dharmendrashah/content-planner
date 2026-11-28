@@ -13,7 +13,7 @@ const Feedback = ({ state }: { state: ActionState }) =>
       {state.error}
     </p>
   ) : state.notice ? (
-    <p role="status" className="text-ok text-sm whitespace-pre-line">
+    <p role="status" className="text-success text-sm whitespace-pre-line">
       {state.notice}
     </p>
   ) : null;

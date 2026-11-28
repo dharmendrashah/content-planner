@@ -3,7 +3,9 @@
 import { Renderer } from "@openuidev/react-lang";
 import { ArrowUp } from "lucide-react";
 import { useRef, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { library } from "@/lib/openui/library";
 
@@ -62,7 +64,7 @@ export function Chat() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {messages.length === 0 ? (
         <ul className="flex flex-wrap gap-2">
           {SUGGESTIONS.map((s) => (
@@ -81,28 +83,32 @@ export function Chat() {
         </ul>
       ) : null}
 
-      <ol className="space-y-8">
+      <ol className="space-y-6">
         {messages.map((m, i) => (
           <li key={`${i}-${m.role}`}>
             {m.role === "user" ? (
-              <p className="display text-3xl leading-tight">{m.content}</p>
+              <div className="flex justify-end">
+                <p className="bg-primary text-primary-foreground max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm">{m.content}</p>
+              </div>
             ) : m.content ? (
               <Renderer response={m.content} library={library} isStreaming={streaming && i === messages.length - 1} />
             ) : (
-              <p className="text-muted-foreground text-sm">Looking through your data…</p>
+              <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                <Spinner /> Looking through your data…
+              </p>
             )}
           </li>
         ))}
       </ol>
 
       {error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
 
       <form
-        className="bg-card sticky bottom-6 flex items-end gap-2 rounded-md border p-2 shadow-sm"
+        className="bg-card sticky bottom-4 flex items-end gap-2 rounded-xl border p-2 shadow-sm"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);

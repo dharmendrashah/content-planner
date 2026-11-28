@@ -8,20 +8,22 @@ import {
   expandNicheAction,
 } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import type { NicheDraft } from "@/lib/niche-draft";
 
 const Message = ({ state }: { state: ActionState }) =>
   state.error ? (
-    <p role="alert" className="text-destructive text-sm">
-      {state.error}
-    </p>
+    <Alert variant="destructive">
+      <AlertDescription>{state.error}</AlertDescription>
+    </Alert>
   ) : state.notice ? (
-    <p role="status" className="text-ok text-sm">
-      {state.notice}
-    </p>
+    <Alert>
+      <AlertDescription>{state.notice}</AlertDescription>
+    </Alert>
   ) : null;
 
 export function NicheForm() {
@@ -29,7 +31,7 @@ export function NicheForm() {
   const draft = draftState.draft;
 
   return (
-    <div className="space-y-14">
+    <div className="space-y-10">
       <form action={expand} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="description">What do you make content about, and for whom?</Label>
@@ -50,7 +52,12 @@ export function NicheForm() {
         <SubmitButton pendingLabel="Reading your niche…">Expand with AI</SubmitButton>
       </form>
 
-      {draft ? <ApproveForm draft={draft} heading="Check what the AI understood." eyebrow="Draft" /> : null}
+      {draft ? (
+        <>
+          <Separator />
+          <ApproveForm draft={draft} heading="Check what the AI understood" description="Edit anything. One item per line." />
+        </>
+      ) : null}
     </div>
   );
 }
@@ -64,14 +71,13 @@ function Field({ label, name, defaultValue }: { label: string; name: string; def
   );
 }
 
-export function ApproveForm({ draft, heading, eyebrow }: { draft: NicheDraft; heading: string; eyebrow: string }) {
+export function ApproveForm({ draft, heading, description }: { draft: NicheDraft; heading: string; description: string }) {
   const [approveState, approve] = useActionState<ActionState, FormData>(approveNicheAction, {});
   return (
-    <form action={approve} className="space-y-6 border-t pt-10">
+    <form action={approve} className="space-y-6">
       <div>
-        <p className="eyebrow mb-2">{eyebrow}</p>
-        <h2 className="display text-3xl">{heading}</h2>
-        <p className="text-muted-foreground mt-2 text-sm">Edit anything. One item per line.</p>
+        <h3 className="text-lg font-semibold">{heading}</h3>
+        <p className="text-muted-foreground mt-1 text-sm">{description}</p>
       </div>
       <input type="hidden" name="description" value={draft.description} />
       <input type="hidden" name="seedAccounts" value={draft.seedAccounts} />
@@ -89,9 +95,7 @@ export function ApproveForm({ draft, heading, eyebrow }: { draft: NicheDraft; he
         <Textarea id="voiceNotes" name="voiceNotes" rows={3} defaultValue={draft.voiceNotes} />
       </div>
       <Message state={approveState} />
-      <SubmitButton size="lg" pendingLabel="Saving…">
-        Approve this niche
-      </SubmitButton>
+      <SubmitButton pendingLabel="Saving…">Approve this niche</SubmitButton>
     </form>
   );
 }

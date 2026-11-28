@@ -10,16 +10,16 @@ export const taskState = (task: Pick<Task, "status" | "date"> | undefined, today
   if (!task) return { label: "No task", dot: "bg-border" };
   switch (task.status) {
     case "pending":
-      return task.date < today ? { label: "Not posted", dot: "bg-muted-foreground/50" } : { label: "To do", dot: "bg-signal" };
+      return task.date < today ? { label: "Not posted", dot: "bg-muted-foreground/50" } : { label: "To do", dot: "bg-amber-500" };
     case "skipped":
     case "expired":
       return { label: "Skipped", dot: "bg-muted-foreground/50" };
     case "posted":
-      return { label: "Posted", dot: "bg-ok" };
+      return { label: "Posted", dot: "bg-success" };
     case "measured":
-      return { label: "Results in", dot: "bg-ok" };
+      return { label: "Results in", dot: "bg-success" };
     case "learned":
-      return { label: "Learned", dot: "bg-ok" };
+      return { label: "Learned", dot: "bg-success" };
   }
 };
 

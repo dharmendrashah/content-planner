@@ -6,7 +6,7 @@ const forbid = (patterns, message) => ({
 });
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/coverage/**", "**/migrations/**", "scripts/functions/**"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/coverage/**", "**/migrations/**", "scripts/functions/**", "apps/web/src/components/ui/**", "apps/web/src/hooks/**"] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {

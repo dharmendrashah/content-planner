@@ -12,7 +12,7 @@ const TextContent = defineComponent({
     size: z.enum(["small", "default", "large"]).optional(),
   }),
   component: ({ props }) => (
-    <p className={props.size === "large" ? "display text-3xl leading-tight" : props.size === "small" ? "text-muted-foreground text-xs" : "text-sm leading-relaxed"}>
+    <p className={props.size === "large" ? "text-xl font-semibold tracking-tight" : props.size === "small" ? "text-muted-foreground text-xs" : "text-sm leading-relaxed"}>
       {props.text}
     </p>
   ),
@@ -31,8 +31,8 @@ const Metric = defineComponent({
   props: z.object({ label: z.string(), value: z.string(), note: z.string().optional() }),
   component: ({ props }) => (
     <div>
-      <p className="eyebrow mb-1">{props.label}</p>
-      <p className="display text-4xl leading-none tabular-nums">{props.value}</p>
+      <p className="text-muted-foreground mb-1 text-sm">{props.label}</p>
+      <p className="text-3xl leading-none font-semibold tabular-nums">{props.value}</p>
       {props.note ? <p className="text-muted-foreground mt-1 text-xs">{props.note}</p> : null}
     </div>
   ),
@@ -77,8 +77,8 @@ const BarChart = defineComponent({
           return (
             <li key={`${i}-${label}`} className="grid grid-cols-[8rem_1fr_4rem] items-center gap-3 text-sm">
               <span className="truncate">{label}</span>
-              <span className="bg-secondary h-2 rounded-sm">
-                <span className="bg-signal block h-full rounded-sm" style={{ width: `${Math.max(2, (value / max) * 100)}%` }} />
+              <span className="bg-secondary h-2 rounded-full">
+                <span className="bg-primary block h-full rounded-full" style={{ width: `${Math.max(2, (value / max) * 100)}%` }} />
               </span>
               <span className="text-right tabular-nums">
                 {Number(value.toFixed(2))}
@@ -103,7 +103,7 @@ const PostCard = defineComponent({
     url: z.string(),
   }),
   component: ({ props }) => (
-    <div className="bg-card space-y-2 rounded-md border p-4 text-sm">
+    <div className="bg-card space-y-2 rounded-lg border p-4 text-sm">
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">
           @{props.author} <span className="text-muted-foreground font-normal">on {props.platform}</span>
@@ -111,7 +111,7 @@ const PostCard = defineComponent({
         <span className="text-muted-foreground font-mono text-xs">{props.engagement.toLocaleString("en")} pts</span>
       </div>
       <p className="text-muted-foreground line-clamp-4 whitespace-pre-wrap">{props.text}</p>
-      <a href={props.url} target="_blank" rel="noreferrer" className="text-signal text-xs underline-offset-4 hover:underline">
+      <a href={props.url} target="_blank" rel="noreferrer" className="text-primary text-xs underline-offset-4 hover:underline">
         Open post
       </a>
     </div>
@@ -131,7 +131,7 @@ const Panel = defineComponent({
     <Card>
       {props.title ? (
         <CardHeader>
-          <CardTitle className="display text-2xl font-normal">{props.title}</CardTitle>
+          <CardTitle className="text-lg">{props.title}</CardTitle>
         </CardHeader>
       ) : null}
       <CardContent className="space-y-4">{renderNode(props.children)}</CardContent>
