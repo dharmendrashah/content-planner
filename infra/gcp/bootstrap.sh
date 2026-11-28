@@ -47,6 +47,10 @@ gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --member "servi
 gcloud iam service-accounts add-iam-policy-binding "$SCHEDULER_SA" --member "serviceAccount:$DEPLOY_SA" --role roles/iam.serviceAccountUser --quiet >/dev/null
 # Cloud Build builds function source as the Compute default account unless told otherwise.
 COMPUTE_SA="$PROJECT_NUMBER-compute@developer.gserviceaccount.com"
+# Newer projects no longer give that account the build roles, so function builds fail without them.
+for role in roles/cloudbuild.builds.builder roles/logging.logWriter roles/artifactregistry.writer roles/storage.objectViewer; do
+  grant "$COMPUTE_SA" "$role"
+done
 gcloud iam service-accounts add-iam-policy-binding "$COMPUTE_SA" --member "serviceAccount:$DEPLOY_SA" --role roles/iam.serviceAccountUser --quiet >/dev/null 2>&1 || true
 
 say "Database server"

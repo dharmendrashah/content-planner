@@ -74,6 +74,7 @@ jobs:
       - name: Deploy the functions
         id: deploy
         run: |
+          set -o pipefail
           sh infra/gcp/deploy.sh | tee deploy.log
           echo "web_url=$(grep '^WEB_URL=' deploy.log | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
 
